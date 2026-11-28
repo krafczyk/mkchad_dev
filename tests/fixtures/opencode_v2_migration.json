@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "description": "Generated synthetic U28 data only; no provider execution",
+  "messages": [
+    {"number": 1, "kind": "user", "parts": [
+      {"type": "text", "text": "U28 required user history"},
+      {"type": "text", "text": "U28 synthetic instruction context", "synthetic": true},
+      {"type": "file", "mime": "text/plain", "filename": "inline.txt", "url": "data:text/plain,embedded%20U28"},
+      {"type": "file", "mime": "text/plain", "filename": "required.txt", "url": "$REFERENCE"}
+    ]},
+    {"number": 2, "kind": "assistant", "parent": 1, "parts": [{"type": "text", "text": "U28 completed assistant history"}]},
+    {"number": 3, "kind": "user", "parts": [{"type": "subtask", "prompt": "U28 required routed prompt", "description": "U28 routing history", "agent": "build"}]},
+    {"number": 4, "kind": "user", "parts": [{"type": "compaction", "auto": true}]},
+    {"number": 5, "kind": "user", "parts": [{"type": "compaction", "auto": false}]},
+    {"number": 6, "kind": "assistant", "parent": 5, "summary": true, "parts": [{"type": "text", "text": "U28 completed compaction summary"}]}
+  ],
+  "reference_bytes": "U28 captured external attachment bytes\n"
+}
