@@ -19,7 +19,8 @@ upstream_review_commit: 4617210822bdbb31e5749751afbfb4584ccedac8
 - **Authority:** Product Contract governs behavior; Planning Contract governs implementation. Parent and nearest child instructions govern execution, temporary storage, toolchains, threat-model calibration, and verification.
 - **Execution profile:** S1-S7 implement and qualify the candidate. S8 implements a fixture-tested adoption and rollback runbook. Actual publication, private-data migration, paid-provider checks, and live activation require their applicable explicit authorization.
 - **Baseline:** S0 branch setup already established nine local `mkchad-v1-2` branches and eight parent branch hints. Preserve their recorded starting identities and patched v1 history.
-- **Stop conditions:** Stop at a directly conflicting concurrent edit, unavailable required prerequisite, unproven authority or terminality, unexplained migration loss, or inability to preserve bounded recovery. Never substitute live state for a failed isolated fixture.
+- **Implementation boundary:** Implement and test MkChad functionality only. Treat unchanged pinned OpenCode-native behavior as the inherited baseline; do not add native checks, hardening, upstream bug fixes, or qualification machinery as incidental migration requirements. The **MkChad-Only Implementation Boundary** below governs every unit and supersedes broader readings of earlier qualification notes.
+- **Stop conditions:** Stop at a directly conflicting concurrent edit, unavailable required prerequisite, unproven authority or terminality for an affected managed operation, unexplained migration loss, or inability to preserve bounded recovery. Apply parent execution-safety rules to actual unresolved resources; a missing disposable-preparation receipt does not itself create a native product gate. Never substitute live state for a failed isolated fixture.
 - **Tail ownership:** The coordinator owns serial child integration, authoritative verification, and exact parent gitlinks. Plan readiness describes document completeness, not implementation progress or deployment permission.
 
 ---
@@ -127,6 +128,23 @@ The behavior of `docs/plans/2026-08-15-001-feat-opencode-project-session-control
 Its v1 API and execution architecture are superseded only where this plan defines the v2 implementation.
 The current `opencode-db/README.md`, tests, and guide govern its expanded CLI; the superseded NFS runtime-policy design is not revived.
 
+### MkChad-Only Implementation Boundary
+
+This is the user's adopted scope correction: the deliverable is the MkChad port,
+not improvement or comprehensive requalification of OpenCode v2 itself.
+
+- **Inherited native baseline:** Reuse the pinned upstream implementation, supported disposition, ordinary validation, and existing tests for native sessions, tools, PTYs, permissions/forms, keymaps, rendering, compaction, and storage. Do not add new tests, runtime checks, validators, or acceptance gates whose subject is unchanged native behavior. A file being inside `opencode/` does not determine ownership; the behavior being changed does.
+- **Allowed fork work:** Implement the traced MkChad capabilities: managed lifecycle/TLS and packaging, CE routing/receipts/scratch, editor targeting and context, direct scoped controls, compaction ceiling, database tooling/migration, and their consumers. Narrow native hooks are allowed only where a concrete gap prevents those capabilities; keep ordinary native callers unchanged outside the explicit MkChad operation or metadata.
+- **Tests follow our changes:** New or extended tests must identify the traced requirement and the MkChad behavior or integration regression they protect. Existing native tests may run unchanged as regression checks. Do not strengthen native assertions or modify native fixtures merely to make a port qualification harness clean.
+- **Independent upstream defects:** Record the evidence and affected MkChad flow, then leave the native fix and its new regression tests outside this changeset. A reproducible upstream bug does not automatically become a port prerequisite. If it genuinely prevents a required MkChad capability and no narrow integration is possible, report that specific requirement as blocked for an explicit scope decision; do not quietly change native policy.
+- **Fixture problems:** Prefer existing repository fixtures and small task-local drivers. Repair the minimum needed to observe our functionality, or replace an unsuitable observation with an existing supported tool. Do not build a general fault-injection, terminal-emulation, process-audit, or repeated source-sealing framework as a deliverable or completion gate. A failed fixture is not evidence of a native defect or permission to expand product code.
+- **Preserve the safety boundary:** Isolation from live data, credential privacy, owned-resource cleanup, no unrelated signaling, and no blind mutation replay still apply. Confirmed cleanup may use the task's existing captured handles; natural exit of every intentionally persistent native test helper is not an additional product requirement. Preserve failed/unproven attempts honestly and do not reuse them as authority or donors. An incomplete source-copy record is an execution limitation, not a new native validation feature or automatic reason to repeat product diagnostics.
+- **Stable acceptance:** Use focused fork tests for edge/failure cases and a representative installed flow for the changed integration. Do not require every focused counterfactual to be repeated through the full installed stack, add a Cartesian fault matrix, or invent new gates after each discovery. Record fixture and independent upstream limitations separately; a demonstrated failure of our required functionality remains unresolved until fixed or explicitly dispositioned.
+
+This boundary narrows implementation and verification scope; it does not silently
+drop R1–R22, relax the parent threat model, turn failed checks into passes, or
+authorize publication or live adoption. Stable unit IDs and dependency order remain.
+
 ---
 
 ## Planning Contract
@@ -154,6 +172,7 @@ There is no launch-blocking product question; bounded implementation proofs and 
 - KTD11. **Preserve the external package contract while adapting internals.** Map the packer to `packages/cli`, `dist/cli-linux-*`, and `@opencode/cli-*` metadata. Managed update refusal covers background, CLI, and TUI paths. Local candidate tarballs are separate from remote immutable publication. Early S2-S4 proof uses a reviewed base SIF with the isolated U3 package in its supported writable bind, or an early disposable candidate image if that base cannot run it; U30 qualifies the finished image matrix.
 - KTD12. **Integrate serially and separate code completion from live adoption.** Give each unit one repository owner. Complete and verify each child slice before changing another child; parent gitlinks follow completed child revisions. S8 code completion is a rehearsed runbook, not live authorization.
 - KTD13. **Establish compatibility before the early pilot.** S1 uses minimal native-v2 fixture configuration. S7 converts production source configuration. Capability identity is independent of version strings; generated-client changes require affected CE/editor/reload consumers to be requalified.
+- KTD14. **Keep implementation and new checks specific to MkChad functionality.** (session-settled: user-directed — focus on our functionality, not additional checks or improvements to OpenCode-native components.) Apply the MkChad-Only Implementation Boundary to every unit. A native hook must close a traced fork gap; unrelated native bug fixes, stronger validation, native-test cleanup changes, and expanded private qualification frameworks are separate work. KTD4 is not open-ended authority to add native prerequisites. Requalify only consumers actually affected by a changed contract.
 
 ### Repository and Source Boundary
 
@@ -245,7 +264,7 @@ Directly selected container package changes update `msk_containers/docs/adr/002-
 The default order is U1-U21, U35, U22-U26, U36-U37, then U27-U34.
 U35-U37 preserve stable existing IDs while separating distinct control and database mutation domains.
 Dependencies state technical prerequisites, not permission for concurrent child implementation.
-Each boundary is independently verified before the next child slice; final broad verification runs serially.
+Each boundary is verified for its changed MkChad functionality before the next child slice; reuse valid earlier evidence for unchanged native and integration behavior. Final broad verification runs serially.
 
 | Milestone | Units | Dependencies | Completion boundary |
 |---|---|---|---|
@@ -347,8 +366,8 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Goal:** Make every candidate invocation reproducible and unable to initialize protected live state.
 - **Trace:** R1-R3, R19, R22; F1, F6-F7; AE1, AE12-AE13; KTD3, KTD10, KTD13.
 - **Owner / Dependencies:** `opencode/`; U1.
-- **Files:** New `opencode/script/mkchad/fixture.ts`, `opencode/packages/cli/test/mkchad-fixture.test.ts`, `opencode/packages/cli/test/fixtures/mkchad-v2/opencode.json`; target-v2 `opencode/packages/cli/test/auth.test.ts`, `opencode/packages/server/test/service-status.test.ts`.
-- **Approach / Patterns:** Isolate HOME, every XDG root, temp paths, package caches, service state, and explicit `OPENCODE_DB` before executable initialization. Provide minimal native-v2 config, synthetic credentials, deterministic provider transport, owned-process/path evidence, and bounded teardown.
+- **Files:** New `opencode/script/mkchad/fixture.ts`, `opencode/packages/cli/test/mkchad-fixture.test.ts`, `opencode/packages/cli/test/fixtures/mkchad-v2/opencode.json`; existing target-v2 auth/service-status tests are read-only regression references unless our integration changes their public contract.
+- **Approach / Patterns:** Isolate HOME, every XDG root, temp paths, package caches, service state, and explicit `OPENCODE_DB` before executable initialization. Reuse existing fixture/process tools for minimal native-v2 config, synthetic credentials, deterministic provider transport, owned-resource tracking, and bounded teardown. Do not redesign native service/PTY fixtures or require a new process-audit framework.
 - **Test Scenarios:** 1. Missing isolation field or inherited live default -> refusal before startup. 2. Start failure, timeout, or interrupted teardown -> only owned resources are handled and partial evidence survives. 3. Explicit server/TUI fixture -> authenticated info succeeds without native service-registry use.
 - **Verification:** Fixture tests plus installed executable smoke; prove isolation independently of release channel and record no runtime parity claim beyond exercised paths.
 
@@ -413,8 +432,8 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Owner / Dependencies:** `opencode/`; U3, U7.
 - **Files:** Target-v2 `opencode/packages/core/src/tool/plugin/subagent.ts`, `opencode/packages/plugin/src/promise/adapter.ts`, `opencode/packages/core/src/session/environment.ts`, `opencode/packages/core/src/session/subagent-job.ts`, `opencode/packages/core/src/session/session.ts`, `opencode/packages/core/src/session/inbox.ts`, `opencode/packages/core/src/job.ts`; new `opencode/packages/plugin/src/promise/mkchad.ts`, `opencode/packages/core/src/plugin/mkchad.ts`, `opencode/packages/core/test/plugin/mkchad-routing.test.ts`; target-v2 `opencode/packages/core/test/tool-subagent.test.ts`, `opencode/packages/core/test/subagent-lifetime.test.ts`.
 - **Approach / Patterns:** Capture the underlying executor without recursive interception. Own strict CE retry validation before native reconciliation and trusted delivery evidence before the next tool invocation; prompt hooks and delayed events are insufficient. Publish exact-generation retirement evidence only after native execution/resource finalizers settle, retaining it across listener unload until acknowledged cleanup. Add session-aware environment access preserving inherited values. U9-U12's v2 adapter and installed tests are the fallback implementation boundary if native wrapping fails any preserved requirement.
-- **Test Scenarios:** 1. General/default/explicit selectors, permission/depth restrictions and file/directory/agent references -> equivalent effective behavior or a required narrow gap fixed before exit. 2. Conflicting same-ID retries before/after promotion and batched steers -> validation before reconciliation and correctly ordered delivery authority. 3. Hold resource finalizers after visible cancelled/completed status, unload the plugin or evict native job history -> no premature receipt/fallback/cleanup; later exact observation retires resources without wake or provider work.
-- **Verification:** Target plugin/subagent/environment/progress/wait suites and installed fixture proof through managed TLS; record the selected mechanism before U9.
+- **Test Scenarios:** 1. CE-exercised default/explicit selectors, permission/depth translation and file/directory/agent references -> preserve CE's effective request using native behavior. 2. Conflicting CE same-ID retries before/after promotion and batched steers -> CE validation before native reconciliation and correctly ordered delivery authority. 3. Hold resource finalizers after visible cancelled/completed status, unload the plugin or evict native job history -> no premature CE receipt/fallback/scratch cleanup; later exact observation retires resources without wake or provider work. Do not introduce general native permission, executor, or resource-lifetime assurance tests.
+- **Verification:** Focused MkChad host-seam tests, existing affected plugin/subagent/environment/progress/wait checks, and one representative installed CE flow through managed TLS; record the selected mechanism before U9. Focused edge cases need not all be repeated installed.
 
 ### U9. Add isolated dual CE registration
 
@@ -463,8 +482,8 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Owner / Dependencies:** `compound-engineering/`; U12.
 - **Files:** Current-v1 `compound-engineering/scripts/routing/execution-routing.md`, `compound-engineering/scripts/routing/protocol-schema.json`, `compound-engineering/scripts/routing/sync-assets.ts`, `compound-engineering/src/converters/claude-to-opencode.ts`, `compound-engineering/package.json`, `compound-engineering/.opencode/package.json`, `compound-engineering/bun.lock`, `compound-engineering/component.json`, `compound-engineering/scripts/release/validate.ts`, `compound-engineering/tests/release-metadata.test.ts`, `compound-engineering/tests/converter.test.ts`, `compound-engineering/tests/opencode-writer.test.ts`, `compound-engineering/tests/real-plugin-conversion.test.ts`; new `compound-engineering/docs/integrations/opencode-v2.md`.
 - **Approach / Patterns:** Synchronize generated routing assets, dependency locks, and component baseline metadata. Adapt converter hooks/imports/permission names only where v2 support is claimed; converted skills must not claim the native adapter exists. Preserve unrelated resolver targets and install content.
-- **Test Scenarios:** 1. Generated consumers and reinstall -> parity outside checkout, unrelated user assets survive. 2. Converted tree -> correct v2 mappings and truthful native-adapter absence. 3. Installed v1/v2 native entrypoints -> complete routing contracts; unsupported combinations refuse.
-- **Verification:** CE mechanical gates, native integration, non-OpenCode resolver regressions, and separate behavioral evaluation for meaningful skill prose changes.
+- **Test Scenarios:** 1. Generated consumers and reinstall -> parity outside checkout, unrelated user assets survive. 2. Converted tree -> correct v2 mappings and truthful native-adapter absence. 3. Installed v1/v2 entrypoints -> load the CE tools and preserve previously qualified routing contracts; unsupported combinations refuse. Reuse U9–U12 evidence unless this unit changes that behavior.
+- **Verification:** Existing CE mechanical gates, affected CE integration/resolver checks, and separate behavioral evaluation for meaningful skill prose changes; no new native-host qualification program for guidance or metadata changes.
 
 **S4. Restore Neovim and targeted TUI interaction**
 
@@ -474,9 +493,9 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Trace:** R9-R10; F3; AE5; KTD7.
 - **Owner / Dependencies:** `opencode/`; U8, U13.
 - **Files:** New `opencode/packages/schema/src/mkchad-editor.ts`, `opencode/packages/protocol/src/groups/mkchad-editor.ts`, `opencode/packages/server/src/handlers/mkchad-editor.ts`, `opencode/packages/tui/src/mkchad-editor.ts`, `opencode/packages/server/test/mkchad-editor.test.ts`, `opencode/packages/tui/test/mkchad-editor.test.ts`.
-- **Approach / Patterns:** First prove a supported extension seam; use the listed narrow modules only for the remaining gap. Match opaque launch correlation to authenticated client registration; wait within a bound before actions are enabled. Validate captured client/tab/session again at action execution and expire queued actions. Support a closed append/submit/command/selection set without broadcast or recreating v1 HTTP. Generate client contracts.
+- **Approach / Patterns:** First use a supported extension seam; use the listed narrow modules only for the remaining gap. Match opaque launch correlation to authenticated client registration; wait within a bound before actions are enabled. Validate captured client/tab/session again at action execution and expire queued actions. Support a closed append/submit/command/selection set without broadcast or recreating v1 HTTP. Generate client contracts. Optional editor placement metadata may fence our actions at native admission; omission preserves ordinary native behavior. Commands delegate to the existing native keymap and acknowledge dispatch, not completion or a newly guaranteed choice of native handler. Native form/keymap priority and persistent-PTY behavior are not U14 implementation targets.
 - **Test Scenarios:** 1. Two projects/same-directory clients/multiple tabs, reversed registration order -> only the launch-correlated target acts. 2. Target closes before registration, switches/reuses tabs after server acceptance, moves, or loses acknowledgment -> bounded stale/uncertain outcome with no blind resend. 3. Append vs submit -> prompt editing vs explicit submission remain distinct; delayed actions expire rather than affecting a later target.
-- **Verification:** Bridge schema/handler/TUI tests and real installed TUI fixture over managed endpoint.
+- **Verification:** Focused bridge schema/handler/production-TUI tests for the three scenarios above; existing affected package checks; generated-client consistency; one bounded installed smoke over the managed endpoint with competing clients/Projects, exact pairing, editable append, one explicit submit, a native command and selection. Use focused tests for stale/ambiguous/expired targets and response-loss behavior; do not require an installed permutation matrix, native form-cancellation proof after arbitrary refreshes, or a custom terminal projector/fault-proxy framework. U15–U17 own actual editor event/reply/pairing integration; U14 does not requalify native permissions/forms themselves.
 
 ### U15. Port Lua protocol and scoped event recovery
 
@@ -486,7 +505,7 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Files:** Current-v1 `opencode.nvim/lua/opencode/server/init.lua`, `opencode.nvim/lua/opencode/events/init.lua`, `opencode.nvim/lua/opencode/health.lua`, `opencode.nvim/tests/compatibility_spec.lua`, `opencode.nvim/tests/curl_security_spec.lua`, `opencode.nvim/tests/sse_connect_spec.lua`, `opencode.nvim/tests/curl_tls_spec.lua`; new `opencode.nvim/lua/opencode/server/protocol.lua`, `opencode.nvim/tests/v2_events_spec.lua`.
 - **Approach / Patterns:** Map info, locations, agents, sessions, permissions/forms, and `data` event payloads through one versioned adapter. Filter canonical location/session identity and use exact reads after reconnect; live SSE is not replay proof. Preserve explicit endpoint, CA, and credential transport.
 - **Test Scenarios:** 1. Foreign-location or malformed event -> ignored/refused without cross-project state. 2. Lost stream and missed updates -> current state re-read without prompt resubmission. 3. Auth/TLS failure vs unavailable endpoint -> distinct actionable outcome.
-- **Verification:** Compatibility/curl/SSE/TLS specs, Lua formatting/typechecks, and two-client/two-project installed event fixture.
+- **Verification:** Existing compatibility/curl/SSE/TLS specs plus focused tests of our v2 adapter/filter/reconnect behavior, Lua formatting/typechecks, and a representative two-client/two-project installed reconnect flow. Reuse U14 targeting and U4–U6 transport/lifecycle evidence; do not retest native event infrastructure independently.
 
 ### U16. Restore editor features through exact targets
 
@@ -496,7 +515,7 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Files:** Current-v1 `opencode.nvim/lua/opencode.lua`, `opencode.nvim/lua/opencode/api/prompt.lua`, `opencode.nvim/lua/opencode/api/command.lua`, `opencode.nvim/lua/opencode/events/permissions/init.lua`, `opencode.nvim/README.md`; new `opencode.nvim/tests/v2_editor_spec.lua`.
 - **Approach / Patterns:** Preserve captured buffer/window/selection context before UI opens. Restore picker, append/submit, commands, permissions/forms, edit review, reload/status events, and completion through U15/U14. Keep normal prompt editing and distinguish direct controls from prompt commands.
 - **Test Scenarios:** 1. Context injection and picker selection -> intended tab/session updates. 2. Permission/form reply, edit accept/reject, completion -> v2 state maps correctly without cross-target effects. 3. No/ambiguous/stale client -> target-required failure, never successful no-op or immediate substitute prompt.
-- **Verification:** New editor specs, affected compatibility checks, and real Neovim/TUI smoke; document affected public API failure behavior.
+- **Verification:** Focused editor specs, affected existing compatibility checks, and real Neovim/TUI smoke of our context/actions/replies; document affected public API failure behavior. Native form/permission rendering and keymap semantics remain the inherited baseline, not a new conformance suite.
 
 ### U17. Pair managed editor/TUI and qualify Checkpoint A
 
@@ -516,7 +535,7 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Trace:** R17; F5; AE11; KTD9.
 - **Owner / Dependencies:** `opencode/`; U17.
 - **Files:** Target-v2 `opencode/packages/schema/src/config.ts`, `opencode/packages/schema/src/config/compaction.ts`, `opencode/packages/core/src/config/normalize.ts`, `opencode/packages/core/src/session/compaction.ts`, `opencode/packages/core/test/config/compaction.test.ts`, `opencode/packages/core/test/session-compaction.test.ts`, `opencode/packages/core/test/session-native-compaction.test.ts`; new `opencode/packages/core/test/mkchad-compaction.test.ts`.
-- **Approach / Patterns:** Add positive-integer `max_tokens` to schema/normalization/native usable threshold and generated consumers. Preserve default `180000`, override `500000`, separate `buffer`/`keep.tokens`, and unsupported-`prune` diagnostics. Document accounting differences.
+- **Approach / Patterns:** Add positive-integer `max_tokens` to schema/normalization/native usable threshold and generated consumers. Preserve default `180000`, override `500000`, separate `buffer`/`keep.tokens`, and unsupported-`prune` diagnostics. Document accounting differences. Limit new validation and tests to the fork ceiling/configuration and its interaction with the existing threshold; do not add native compaction, provider-accounting, or continuation policy checks unrelated to that change.
 - **Test Scenarios:** 1. Defaults, 500K, other positive values, invalid values and old/new conflicts -> correct effective policy/refusal. 2. Lower natural/unknown limits or disabled auto -> cap never expands capacity or enables compaction. 3. Headroom, retention, measured/estimated/native-provider accounting, manual/overflow continuation -> preserved behavior without immediate compaction loop.
 - **Verification:** Config/compaction/transport suites, generated-client checks and deterministic continuation fixture.
 
@@ -526,7 +545,7 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Trace:** R11-R15; F4; AE7-AE10; KTD8.
 - **Owner / Dependencies:** `opencode/`; U18.
 - **Files:** New `opencode/packages/core/src/session/mkchad-admission.ts`, `opencode/packages/core/src/session/mkchad-inspect.ts`, `opencode/packages/schema/src/mkchad-controls.ts`, `opencode/packages/core/test/mkchad-admission.test.ts`, `opencode/packages/core/test/mkchad-inspect.test.ts`; target-v2 `opencode/packages/core/src/session/inbox.ts`, `opencode/packages/core/src/session/execution.ts`, `opencode/packages/core/src/session/session.ts`.
-- **Approach / Patterns:** Port the current admission design to v2 ownership transitions, not just handlers. Cover enqueue/delivery/resume/subagent/shell/continuation/move/deletion. Exact-location leases conflict with located sessions and inbound placement changes, not whole projects. Keep the admission primitive independent of execution services to avoid a dependency cycle. Aggregate safe counts/classification without loading transcript or interaction bodies.
+- **Approach / Patterns:** Port the current admission design to v2 ownership transitions, not just handlers. Cover enqueue/delivery/resume/subagent/shell/continuation/move/deletion only as needed to honor an active MkChad control fence; ordinary native admission outside that fence remains unchanged. Exact-location leases conflict with located sessions and inbound placement changes, not whole projects. Keep the admission primitive independent of execution services to avoid a dependency cycle. Aggregate safe counts/classification without loading transcript or interaction bodies.
 - **Test Scenarios:** 1. Work/control race or overlapping controls -> typed refusal before side effects; other location proceeds. 2. Pending/steered inputs, jobs, permissions/forms -> correct blockers and observed activity. 3. Projected users/completed assistants plus pending inbox -> separate counts with no double counting/provider work.
 - **Verification:** Admission/inspection concurrency tests using explicit latches, affected session execution/prompt suites, and no-provider sentinel.
 
@@ -558,7 +577,7 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Files:** New `opencode/packages/core/src/mkchad-location-reload.ts`, `opencode/packages/core/test/mkchad-location-reload.test.ts`, `opencode/packages/server/src/handlers/mkchad-location-reload.ts`, `opencode/packages/server/test/mkchad-location-reload.test.ts`; target-v2 `opencode/packages/protocol/src/groups/location.ts`, `opencode/packages/core/test/config/reload.test.ts`; current-v1 characterization `opencode/packages/opencode/test/project/project-control.test.ts`.
 - **Approach / Patterns:** Core derives the durable selected location, fences resident sessions and inbound moves, refuses blockers, invalidates only that location, and confirms replacement readiness before restoring admission. Server translates typed outcomes. Keep upstream all-location reload separately named and avoid project-wide fencing across worktrees.
 - **Test Scenarios:** 1. Busy/retrying/pending-interaction or stale target -> refusal before disposal. 2. Reload idle target while another same-project worktree runs -> only target rebuilt and history preserved. 3. Replacement bootstrap, admission restoration, interruption or response failure -> explicit failed/uncertain state; racing context reload/inbound move is serialized without reviving work.
-- **Verification:** Core and authenticated handler suites, generated clients, native global-reload regressions and no-provider sentinel.
+- **Verification:** Focused MkChad exact-location reload and authenticated handler suites, generated clients, existing affected native global-reload regressions unchanged, and no-provider sentinel. Do not strengthen or redesign native global reload.
 
 ### U22. Restore web/TUI reconciliation, controls, and CE child cards
 
@@ -568,7 +587,7 @@ Key files are navigation anchors; unit bodies define ownership, path provenance,
 - **Files:** Target-v2 `opencode/packages/client/src/solid/data.ts`, `opencode/packages/client/src/solid/connection.ts`, `opencode/packages/client/test/solid-refresh.test.ts`, `opencode/packages/client/test/solid-data.test.ts`, `opencode/packages/client/test/solid-inbox-race.test.ts`, `opencode/packages/app/src/session/header/`, `opencode/packages/app/src/session/timeline/`, `opencode/packages/tui/src/routes/session/index.tsx`; current-v1 behavior references `opencode/packages/app/src/context/server-session.ts` and its test; proposed new gap locations `opencode/packages/app/src/session/mkchad-controls.tsx`, `opencode/packages/app/src/session/timeline/mkchad-child-card.tsx`, `opencode/packages/tui/src/mkchad-reconcile.ts`, `opencode/packages/app/e2e/user-story/mkchad-controls.spec.ts`, `opencode/packages/tui/test/mkchad-reconcile.test.ts`.
 - **Approach / Patterns:** Use v2 Client's shared data/connection owner for session/message synchronization, invalidation and optimistic state; do not add parallel App/TUI caches. Adapt the proposed gap filenames to existing native rendering seams. Web re-sync stays in status controls; forced reads cannot collapse into weaker fills. TUI exposes narrow host reconciliation, not arbitrary cache mutation. Render `ce_task` role labels/cards, not only native subagents.
 - **Test Scenarios:** 1. Missed events, reading older history, optimistic input, failed refresh -> preserved timeline/viewport and trailing forced repair. 2. Move outside list scope -> selected ID hydrated/pinned; committed mutation with failed refresh is reconciliation failure. 3. Running/failed/cancelled/completed/migrated CE cards -> truthful labels and navigable child.
-- **Verification:** Client/TUI suites, fixture-backed browser/TUI flows, locale parity, generated consumers, and relevant timeline benchmark comparison.
+- **Verification:** Focused MkChad control/re-sync/card tests, existing affected Client/TUI checks, changed browser/TUI flows, locale parity and generated consumers. Use an existing timeline benchmark only if our change affects its hot path; do not add a new native timeline, rendering, or performance gate.
 
 ### U23. Port the direct TUI control plugin
 
@@ -732,6 +751,29 @@ Only one resource-intensive build/test suite runs at a time.
 Use deterministic provider fixtures, synthetic credentials, explicit synchronization, and bounded subprocesses.
 Real network/provider/private-data checks remain opt-in and separately authorized.
 
+Every new test or check must protect an implemented MkChad requirement or a
+regression caused by our integration. Run existing native tests as regression
+checks, without adding native assertions, hardening, or fixture cleanup requirements.
+Full upstream suites are not repeated as a gate for every unit; use the owning
+repository's required final checks and the affected subsystem during implementation.
+Preserve existing native checks rather than weakening them to obtain green results.
+
+Classify a failing check before changing code: **our regression**, **independent
+native issue**, **fixture defect**, or **unavailable evidence**. Fix our regression;
+record independent native issues outside the port unless an explicit scope decision
+changes that boundary; minimally repair or replace the fixture. Report actual
+failed/skipped/unavailable results. An unmodified native test's intentionally
+persistent helper may be stopped by the existing exact-owned fixture teardown;
+requiring natural exit, native daemon protocol additions, or a new cleanup
+certificate is not an extra acceptance condition.
+
+Reuse earlier evidence when the exercised implementation is unchanged. Installed
+smoke proves our integration reaches the real selected binary; focused tests prove
+its edge cases. Do not multiply installed runs to repeat every source-level test,
+rebuild for documentation-only changes, or make a private harness's full matrix
+part of the product contract. Ordinary task-local preparation uses the existing
+execution policy, not a newly invented product-verification gate.
+
 Source review establishes constraints, not installed behavior.
 The planning evidence contains no completed runtime, build, migration, or architecture proof.
 Maintain qualification evidence in owning documentation and task artifacts; do not add mutable execution logs to this plan.
@@ -744,9 +786,9 @@ U1 confirms target-v2 scripts against the integrated pin before treating them as
 
 | Owner / units | Focused proof | Required boundary/final entrypoints |
 |---|---|---|
-| `opencode/` U1-U3, U8, U14, U18-U22, U29, U35 | Named CLI/Core/Server/plugin/TUI tests; actual installed fixture | Affected package `bun typecheck` and package `bun run test`, including Core's custom runner; root `bun run check`. Never root `bun test` |
+| `opencode/` U1-U3, U8, U14, U18-U22, U29, U35 | Focused MkChad tests and existing affected CLI/Core/Server/plugin/TUI regressions; representative installed integration | Affected package `bun typecheck` and package `bun run test`, including Core's custom runner; root `bun run check` at integration. No new checks of unchanged native behavior or full native-suite gate per unit. Never root `bun test` |
 | `opencode/packages/client` public contracts | Generated capability/editor/control consumers | `bun run generate`, then `bun run check:generated`; no hand-edited generated files |
-| `opencode/packages/app` U22 | Native sync/control/card units and fixture-backed user stories | `bun run test:unit`, `bun run test:browser`, affected Playwright flows and applicable timeline benchmarks; TUI owning-package suite and real TUI smoke |
+| `opencode/packages/app` U22 | MkChad sync/control/card units and changed user stories | Existing affected `bun run test:unit`, `bun run test:browser` and Playwright flows; existing timeline benchmark only for a changed hot path; affected TUI checks and representative real TUI smoke |
 | `compound-engineering/` U9-U13 | Routing adapter, commands, intent/execution/retirement, converter and resolver tests | `bun test`, `bun run release:validate`, repository-pinned `bun run plugin:validate`, installed v1/v2 smoke; missing pinned Claude validator is unavailable |
 | CE meaningful skill prose U13 | Fresh-context routing judgment and restraint | Repository `skill-creator` behavioral evaluation under its authoring guide, separate from mechanical gates; record host/model/receipt posture and unavailable evidence |
 | `opencode-project-reload/` U23 | Adapter/lifecycle/direct-command/package cases | `bun test`, `bun run typecheck`, `bun run build`, `bun run test:build`, `bun run test:package`, adapted `bun run test:compat` |
@@ -757,8 +799,34 @@ U1 confirms target-v2 scripts against the integrated pin before treating them as
 | `config_files/` U31 | New isolated effective-config/plugin-loading test | Owning source-config check using provisioned Bun and pinned candidate; no source application to live paths |
 | Workspace U28, U33-U34 | Named Python rehearsal/adoption/deployment cases | `tests/run_deployment_tests.sh` with a fresh directory under the parent-declared build root, actual-binary migration/restore, isolated end-to-end candidate deployment |
 
-The native proof must distinguish preparation, durable admission, delivery, provider completion, tool completion, execution settlement, and client reconciliation.
-No skip, mock-only seam, readable database, package version string, or source grep substitutes for the installed/runtime proof required by a unit.
+For MkChad operations whose correctness depends on them, distinguish preparation, durable admission, delivery, provider completion, tool completion, execution settlement, and client reconciliation. This does not require a new general native lifecycle conformance suite.
+No skip, mock-only seam, readable database, package version string, or source grep substitutes for the representative installed/runtime proof explicitly required by a unit; it need not reproduce every focused counterfactual.
+
+### U14 Scope Review and Pending Changeset Cleanup
+
+This is an adopted scope disposition, not an execution log or completed acceptance.
+The reviewed boundary is the uncommitted U14 overlay on native fork baseline
+`1d55aef29bd189f70cdbc4dce8741c326187d899`; it does not reopen accepted U1–U13.
+The same ownership rules apply to all remaining units, even inside native files.
+
+| Reviewed work | Scope disposition |
+|---|---|
+| MkChad editor Schema/Protocol/handler/client contracts, launch correlation, exact TUI owner, append/submit/command/selection integration | Retain the minimum implementation and focused R9–R10 tests. No general native command/form semantics guarantee. |
+| Optional `expectedPlacement` and editor invocation guards in Session admission | Retain only the narrow R10 fence for editor-supplied metadata; ordinary native callers and validation remain unchanged. Keep direct regression coverage for our misplaced-action risk. |
+| Effect optional-input encoding, thin Promise import boundary, generated SDK/editor method expectations | Retain fixes and focused tests for regressions caused by adding our contracts. Regenerate rather than hand-edit generated outputs. |
+| New daemon-control cleanup helper in `packages/server/test/persistent-pty.test.ts` | Exclude from the U14 changeset. It changes an existing native fixture for our harness's natural-exit requirement, not MkChad functionality. Preserve its evidence separately without requiring an upstream fixture fix. |
+| Native `FormPrompt` command-priority change in `packages/tui/src/routes/session/form.tsx` | Exclude from the U14 changeset; record as an independent upstream behavior issue. Its reproduction does not authorize a native keymap-policy fix in this port. |
+| Added form-cancellation/global-exit regression extension in `packages/tui/test/mkchad-editor-prompt.test.ts` | Exclude the independent native-priority assertions with that fix; retain the original MkChad stale-selection/lifetime tests and other direct bridge coverage. |
+| Private TLS fault proxy, multi-PTY matrix, terminal projector/calibration, repeated seals and receipts | Retain historical artifacts privately. Reuse only what is needed for the representative MkChad installed smoke; no new framework, full matrix, or calibration program is a shipping deliverable or completion gate. |
+| Disposable source-copy timeout or missing preparation receipt | Record and isolate the incomplete attempt; never claim it clean, reuse it as authority, or signal historical PIDs. Apply existing execution safety to actual remaining resources rather than add native product checks or require a reconstructed historical receipt. |
+
+Implementation must make these changeset exclusions before U14 integration; this
+planning edit itself does not revert source/tests or claim the bridge complete.
+Earlier qualification notes describing the native form-priority fix or native PTY
+cleanup as mandatory prerequisites are superseded by this disposition. Keep their
+observations as historical evidence, not additional requirements. Reuse valid
+existing source/installed observations, finish the bounded U14 smoke above, then
+continue U15–U17 rather than expanding native verification.
 
 ### Fork Disposition Coverage
 
@@ -787,10 +855,11 @@ Required functionality cannot be deferred silently.
 Each unit has:
 
 - Implemented its traced requirements through the owning repository's declared boundary.
-- Passed its concrete ordinary, malformed-input, failure, interruption, recovery, and relevant concurrency scenarios.
+- Passed its concrete ordinary, malformed-input, failure, interruption, recovery, and relevant concurrency scenarios for the changed MkChad behavior; reused unchanged native behavior and existing checks rather than adding native conformance requirements.
 - Preserved public API documentation and owning user documentation.
 - Recorded exact source/artifact/capability identities where required and distinguished deterministic, installed, native-runtime, and authorized live evidence.
 - Left no abandoned probe implementation, dead compatibility path, experimental fallback, private fixture, or unrelated formatting/generated churn in the completed changeset.
+- Excluded independent upstream fixes and native-test/harness improvements; every new runtime check and test maps to our implemented requirement. Unrelated failures and fixture limitations are reported honestly and do not silently expand acceptance.
 - Produced a verified coherent child boundary before parent integration; unavailable evidence is named rather than counted as success.
 
 ### Candidate Completion

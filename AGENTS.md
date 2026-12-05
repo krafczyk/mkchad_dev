@@ -59,6 +59,12 @@ substituting a runtime. `plugin:validate` also requires the repository-pinned
 Use task-specific directories beneath `/tmp/mkchad-v1`. Repository instructions
 define focused verification and any required local toolchain details.
 
+For the OpenCode v2 port, follow **MkChad-Only Implementation Boundary** in
+`docs/plans/2026-10-11-001-feat-opencode-v2-port-plan.md`. Add implementation and
+tests for MkChad functionality and regressions caused by that implementation;
+do not expand unchanged OpenCode-native checks, hardening, or qualification gates.
+That plan also records the disposition of incidental upstream and fixture issues.
+
 ## Schumann Container Storage Override
 
 SingularityCE/Apptainer runtime storage is an explicit exception to the default
