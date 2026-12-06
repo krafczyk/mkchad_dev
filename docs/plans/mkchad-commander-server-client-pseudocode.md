@@ -64,7 +64,7 @@ The server puts its control socket, helper pairing socket, and Commander-created
 
 ```text
 SSHLink     = origin and target endpoint description, direction and other properties
-SSHRoute    = name, list of SSHLinks
+SSHRoute    = name, ordered transport segments (each has an SSH origin, destination and optional transit-only jump hosts)
 ServerKey   = reported node name, server's own listening endpoint (socket path or TCP port), reported OS username
 ForwardRequest = route ID, source node and listen endpoint, destination node and target endpoint
 LinkRecord  = origin, authenticated destination/account, owned or borrowed, local control handle, optional SSH PID,
@@ -328,9 +328,19 @@ choose_path(map, source, target, action) → proposed route and cost:
     resolve a selected service to its origin node; filter SSH options by direction,
         operator policy, action capability and whether required login interaction is available
     for session actions, filter candidate transports with match_x11 before comparing hop costs
-    find the path from source to target with the lowest sum of hop_cost among those candidates
+    compare eligible segment layouts for each path (below); choose the lowest total cost
     if none exists: report no eligible route in this map, including discovery gaps
     show the selected hops and cost breakdown: master reuse, estimated login and relay load
+
+segment_layouts(path, action):
+    consider direct SSH and, where supported and permitted, ProxyJump across transit-only nodes
+    for a jump segment, the originating SSH client authenticates to the segment destination;
+        account for the jump logins too, crediting only masters the initiating clients can actually use
+    if using a listener or outbound master on a relay, end the incoming segment at that relay:
+        target its verified existing listener, or ask its server to open the onward leg locally
+    prefer no transit listener; when joining segments needs a new listener, prefer a private Unix socket
+    never silently substitute loopback TCP on a transit node; report no usable route if a private join is unavailable
+    keep the requested source listener (e.g. browser port on Schumann) distinct from these internal joins
 
 match_x11(session request, transport):
     for --no-x11: request no X11 on this session (ssh -x); leave other sessions on the master unchanged
@@ -354,8 +364,8 @@ estimate_auth(origin, destination, action):
     report expected interaction and uncertainty; OpenSSH determines the actual login outcome
 
 prepare_action(target, action):
-    discover the map and compile the chosen route into one instruction per hop origin:
-        reuse this matching master on that node, or establish a new transport there
+    discover the map and compile one instruction per segment origin: reuse its matching master,
+        or establish a transport to the segment destination through the selected jump hosts
     send each instruction over the origin's control path; the origin rechecks the transport
         and opens the requested session or forward locally for this Connection
     if a master expired or a hop failed: update its cost/status and reselect before dispatch
@@ -367,9 +377,9 @@ request_jump(map, ForwardRequest) → route ID and listener on source, or failed
     validate both nodes and endpoint permissions; resolve a named service on the destination
     path = choose_path(map, source node, destination node, port forward)
     next endpoint = target endpoint on destination node
-    for each hop A → B in reverse path order:
+    for each segment A → B in reverse order (stop at a verified existing target listener when selected):
         send acquire_leg(route ID, rule) to A over its authenticated control path
-        rule: listen on A and forward over A → B to next endpoint on B
+        rule: listen on A and forward over A → B to next endpoint on B; jump-only nodes bind nothing
         use requested listener on source; use a private intermediate listener otherwise
         next endpoint = confirmed listener on A
     return the route ID, source node and its listener after every owner confirms
