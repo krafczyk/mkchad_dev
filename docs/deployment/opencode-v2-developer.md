@@ -107,6 +107,35 @@ or trial session/credential database into production.
 Quit the old Neovim/TUI and restart them after configuration/plugin updates;
 already-loaded clients retain their startup configuration.
 
+### Pin the authoritative database
+
+The migrated Schumann installation treats `opencode-stable.db` as authoritative
+history. The current release was compiled with channel `stable`, which selects
+that filename instead of `opencode.db`; the underlying release-policy mismatch
+is tracked in [krafczyk/opencode#1](https://github.com/krafczyk/opencode/issues/1).
+Do not rename it or switch back to an older `opencode.db` during an update.
+
+With the updated MkChad lifecycle and host launchers, add the following setting
+to the existing protected mode-0600
+`~/.config/mkchad/opencode-server.json`, retaining its password, port and TLS
+settings:
+
+```json
+{
+  "password": "your-existing-password",
+  "database": "opencode-stable.db",
+  "tls_proxy": true
+}
+```
+
+This is the managed server settings file, not native `opencode.jsonc`. A nonempty
+`OPENCODE_DB` environment variable overrides `database`; unset that override to
+use the file. Relative filenames resolve inside OpenCode's XDG data directory,
+while absolute paths are used unchanged. Startup never renames or migrates a
+database. Restart clients to load changed settings and stop the old backend
+before intentionally activating a different database. No live settings file is
+modified by these source changes.
+
 After any separately authorized copied-data migration has been accepted, activate
 through the lifecycle owner and repeat the already successful host checks:
 TLS/version, provider prompt, editor context, inspection/re-sync and idle reload

@@ -48,6 +48,13 @@ handoff. For this optional tagged-release path, the release must be committed,
 published and tagged before invoking the public release command. Developer
 deployment instead uses clean local component commits and needs no release tag.
 
+For the migrated Schumann installation, retain `opencode-stable.db` as the
+authoritative history. Updated managed launchers forward `OPENCODE_DB`, and
+updated MkChad accepts `database` beside `password` in `opencode-server.json`.
+See [database selection](opencode-v2-developer.md#pin-the-authoritative-database)
+before changing settings; do not infer the active filename from `opencode.db`
+examples or silently switch history after a release-channel correction.
+
 ## 3. Deploy components, then apply host configuration
 
 After the separately authorized release is available, use the existing command:
