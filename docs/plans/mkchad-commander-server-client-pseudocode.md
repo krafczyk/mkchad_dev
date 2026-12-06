@@ -65,7 +65,7 @@ SSHLink     = origin and target endpoint description, direction and other proper
 SSHRoute    = name, list of SSHLinks
 ServerKey   = reported node name, server's own listening endpoint (socket path or TCP port), reported OS username
 ForwardRequest = route ID, source node and listen endpoint, destination node and target endpoint
-LinkRecord  = origin, authenticated destination/account, owned or borrowed, local control handle,
+LinkRecord  = origin, authenticated destination/account, owned or borrowed, local control handle, optional SSH PID,
               supported operations, managed forward specs and their claims
 Connection  = client connection ID, selected route, attachment, owned forward legs
 Neighbor    = expected peer identity, SSHLink, saved local control endpoint, last check
@@ -177,11 +177,11 @@ connect_neighbor(candidate):
     return the neighbor, reporting any optional rule failures separately
 
 open_managed_link(candidate):
-    record a pending LinkRecord privately on the origin node before launching SSH
+    create a pending LinkRecord in the originating server's memory before launching SSH
     complete host verification and any interactive login; detach the established transport
         from Commander's terminal and process lifetime using the site's supported launcher
     use a dedicated control socket or an independently supervised service handle for cancellation
-    verify the handle reaches the expected transport before marking the record ready
+    verify the handle reaches the expected transport; record its PID if known and mark ready
     if independent lifetime and later cancellation cannot both be provided, report unsupported
 
 send_to_neighbor(peer, request):
@@ -253,7 +253,8 @@ attempt_handoff():
     pause accepting and dispatching; finish in-flight mutations at a bounded safe point
     if a stream, command or runtime thread cannot be safely handed off: resume and defer rotation
     fork at a fork-safe point; parent retains its descriptors but stops reading and writing them
-    child inherits listeners, connected streams, protocol buffers, forward claims and pairing maps
+    child inherits listeners, connected streams, protocol buffers, pairing maps and the in-memory
+        LinkRecords (SSH PIDs, control handles and forward claims); no disk handoff is needed
     child prepares its event loop and signals READY on a private parent-child channel
     if READY fails or times out: ensure child has stopped, resume parent, report and back off
     on READY: grant the child exclusive service ownership; child starts serving on inherited descriptors
@@ -265,7 +266,7 @@ attempt_handoff():
 
 **Socket and SSH ownership:** After `fork`, both processes' descriptors reference the same kernel sockets. Keep the **listener** for new arrivals and the **accepted and outbound streams** for existing peers. The outgoing parent must not unlink the pathname, call `shutdown` on a shared socket, run disconnect handlers or stop an SSH master. Existing OpenSSH forwards can continue if their SSH processes survive parent exit. A child cannot inherit the parent's ability to wait on an SSH subprocess as its own child; any required supervision must survive separately or rotation must be deferred. Likewise, copying memory alone is insufficient for a multithreaded or non-fork-safe protocol runtime.
 
-**Cold recovery:** If the serving process dies without handing off, use `cold_start`. Reconcile private, credential-free LinkRecords against live handles, destination/account and forward evidence, including pending setups. Re-adopt confirmed links; mark ambiguous ones unknown rather than duplicating a forward or killing by saved PID. Rotation inherits these records without stopping the detached transports. Account or allocation teardown can still end them. Use the SSH helper to re-pair affected peers; no pairing secrets are written to disk.
+**Cold recovery:** If the server dies without a fork handoff, its in-memory LinkRecords are lost. Rediscover surviving transports through their control sockets or supervisor. Verify the destination/account, ownership and forward claims before managing them again. If ownership is unknown, leave the transport running. A PID is a lookup hint, never sufficient by itself to cancel a link. Use the SSH helper to re-pair affected peers.
 
 **Acceptance check:** Keep an authenticated peer stream and SSH forward active during rotation. After the old PID exits, the next request on that same stream and a new connection at the same pathname must both succeed, with no new SSH login, pairing or duplicated action. Separately, force a pre-transfer readiness failure and confirm that the parent still serves both paths.
 
@@ -402,4 +403,4 @@ Both actions use SSH directly and work without tmux. Detection/deployment of mis
 3. B selects Delta's `analysis` tmux session through an outer layer on Schumann. Separately, A requests a listener **on Schumann** for a port on a compute node reachable via Delta. Delta installs the compute-facing leg first; Schumann forwards to Delta's confirmed listener. A gets the Schumann endpoint; the forwarded bytes never pass through A. Choosing A as the source uses the same routine.
 4. A disconnects. B stays attached, and the Schumann–Delta peer's forward remains. If Delta disconnects from Schumann, Schumann closes its Delta-dependent forwards. B's server releases its own dependent legs when it learns of the loss; its healthy peer connection to Schumann remains available for other routes.
 
-**Link ownership check:** Rotate the server that started one of the SSH links, then cancel the route from its successor. Verify the listener carried traffic across rotation, closes on cancellation, and an unrelated forward on a borrowed master still works. Repeat after a cold server restart to exercise LinkRecord reconciliation.
+**Link ownership check:** Rotate the server that started one of the SSH links, then cancel the route from its successor using the inherited record. Verify the listener carried traffic across rotation, closes on cancellation, and an unrelated forward on a borrowed master still works. After a cold restart, verify that a surviving link of uncertain ownership is left running.
