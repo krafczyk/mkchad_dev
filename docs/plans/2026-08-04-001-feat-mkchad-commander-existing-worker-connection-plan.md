@@ -25,8 +25,8 @@ topology. These are requirements and research notes, not implemented capabilitie
 The active direction is SSH connectivity and tunneling, with tmux limited to
 finding and attaching to named sessions or creating a missing session with an
 initial directory and optional startup command. Full environment management and
-session snapshot/restore are outside this roadmap. Develop from `mkchad-v1` for
-Commander and most workspace components, preserving unrelated work.
+session snapshot/restore are outside this roadmap. Continue design work in the
+[server and client pseudocode draft](mkchad-commander-server-client-pseudocode.md) on `mkchad-v1-2`.
 
 ## Goal Capsule
 

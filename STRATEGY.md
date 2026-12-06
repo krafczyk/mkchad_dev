@@ -17,7 +17,7 @@ Prioritize SSH connectivity, authentication reuse, service tunnels, and lightwei
 
 Commander orchestrates OpenSSH setup, including control masters and adding or removing connection routes from within Commander. OpenSSH provides authentication and tunnel transport; Commander supplies the connection configuration, coordination, and lifecycle management around it.
 
-Use `mkchad-v1` as the development baseline for Commander and most workspace components, preserving unrelated work when aligning repositories. The connection roadmap is recorded in [the SSH and named-session connection plan](docs/plans/2026-08-04-001-feat-mkchad-commander-existing-worker-connection-plan.md). It describes future increments, not currently implemented capabilities.
+Continue Commander design work on `mkchad-v1-2` in the [server and client pseudocode draft](docs/plans/mkchad-commander-server-client-pseudocode.md). The [SSH and named-session connection plan](docs/plans/2026-08-04-001-feat-mkchad-commander-existing-worker-connection-plan.md) describes future increments, not currently implemented capabilities. The development baseline for most other workspace components remains `mkchad-v1`.
 
 ## Who it's for
 
