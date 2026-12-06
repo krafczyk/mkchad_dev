@@ -18,6 +18,7 @@ Servers form a distributed mesh. Each server authenticates its caller, then rela
 * configured service endpoints on this node
 * Effective inbound SSH authentication policy for the relevant account and source, where known
 * Usable outbound SSH masters and the number of active Commander paths this node relays
+* SSH activity visible under the operator's OS account, including sessions and forwards started outside Commander
 * A list of other servers we are currently maintaining a connection to
 
 *Server actions*
@@ -32,6 +33,7 @@ The client process presents a CLI/TUI interface to execute certain actions.
 * Present a list or graph of known nodes with mkchad-commander-server processes running on them
 * Request nested tmux connection to a tmux session on another node
 * Run a program with arguments or open an interactive shell on another node
+* Inspect a node's SSH activity and explicitly end one or more selected SSH clients, including ones started by hand
 * Forward X11 to the requesting client's display by default for shells, commands and tmux attachments. `--no-x11` requests a session with X11 forwarding disabled.
 * Build a node map by querying reachable servers, starting with the local server. Compare routes by expected authentication effort, hops, and each relay's active path count and configured cost.
 * Request a direct SSH link from one selected endpoint to another, even when automatic routing would choose a relay.
@@ -110,6 +112,7 @@ observe_sessions_and_services():
     distinguish a configured endpoint from one checked to be listening
 
 observe_links():
+    correlate the local SSH activity inventory with LinkRecords; discovery alone creates no ownership claim
     consider any known ControlMaster this account can access, including masters started outside Commander
     check usability for its authenticated destination and account; report the directed hop and capabilities
     distinguish X11 enabled with a known display context, disabled, and unknown; never publish X11 cookies
@@ -158,6 +161,26 @@ open_peer_session(destination, forward):
 ```
 
 The helper uses a Unix socket **on the destination**; SSH need not support forwarding that socket. Pairing material stays out of files, logs, command arguments, node maps and relayed messages. The runtime socket pathname is not a credential.
+
+### Inspect and manage this account's SSH activity
+
+```text
+list_ssh_activity() → activity rows, visibility gaps:
+    enumerate this account's visible local SSH client processes using the node's process interface
+    for each, record an opaque selection ID bound to this node and process instance (not just PID)
+    summarize destination, TTY/session, master or multiplexed client, and local/remote/dynamic forwards
+        as observable; correlate SSH options with available socket, control and Commander records
+    label each fact as requested, verified or unknown; a startup argument does not prove a forward is live
+    return only structured fields, not raw command lines or environments
+
+end_ssh_activity(selected IDs) → outcome per ID:
+    on the selected node, authorize the operator request; resolve exactly those process instances
+    for each selection, verify it is still this account's SSH client using a stable process handle
+    if verified: request graceful termination through that handle and check whether it exited
+    return ended, already gone, still running, or unverifiable for each; refresh affected links
+```
+
+The client asks the selected node for its list, shows known dependents, then sends the selected IDs back to that same node over the control path. Ending a shared master can disconnect multiple sessions and forwards, including ones Commander cannot enumerate. To cancel an individual Commander-managed forward, use `release_leg` instead. Automatic disconnect cleanup only releases Commander's claims; ending an externally started SSH client requires the operator's explicit selection. If a platform cannot bind termination to the listed process instance, that row is inspect-only.
 
 ### S2. Establish a direct neighbor and reuse its control endpoint
 
