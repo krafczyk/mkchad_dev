@@ -88,6 +88,7 @@
       "properties": {
         "architecture": {"enum": ["x86_64", "aarch64", "ppc64le"]},
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "source_revision": {"$ref": "#/$defs/commit"},
         "source_filename_class": {"const": "raw-nvim-container"}
       }
     },
@@ -121,7 +122,7 @@
         "preserved_paths": {"type": "array", "uniqueItems": true, "items": {"enum": ["opencode-server.json", "lazy-lock.json"]}}
       }
     },
-    "opencode": {"$ref": "#/$defs/embedded"},
+    "opencode": {"oneOf": [{"$ref": "#/$defs/embedded"}, {"type": "object", "required": ["name", "disposition", "repository", "commit"], "additionalProperties": false, "properties": {"name": {"const": "opencode"}, "disposition": {"const": "configuration-owned"}, "repository": {"$ref": "#/$defs/repository"}, "commit": {"$ref": "#/$defs/commit"}}}]},
     "embedded": {
       "type": "object",
       "required": ["name", "disposition", "repository", "commit"],

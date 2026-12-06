@@ -58,6 +58,18 @@ class ReleaseLauncherTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
 
+    def test_prefix_owned_opencode_requires_matching_configuration_handoff(self):
+        """Promote a v2 overlay result only when its runtime is handed off too."""
+        result = self.launcher._fallback_result("123e4567-e89b-12d3-a456-426614174000", "v2", "2026-12-06T00:00:00Z", self.root / "log", "fixture")
+        component = next(item for item in result["components"] if item["name"] == "opencode")
+        component["disposition"] = "configuration-owned"
+        self.assertFalse(self.launcher._valid_result_document(result))
+        result["configuration_handoff"]["components"].append({
+            "name": "opencode", "repository": "git@github.com:krafczyk/opencode.git", "commit": "0" * 40,
+        })
+        self.assertTrue(self.launcher._valid_result_document(result))
+        self.assertEqual(self.validate_result(result), result)
+
     def remote_with_release(self, *, annotated=True, deployer=True, tag="v1"):
         """Create a local release remote with a configurable release deployer."""
         flavor = "annotated" if annotated else "lightweight"

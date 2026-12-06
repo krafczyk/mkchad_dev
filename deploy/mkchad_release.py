@@ -311,7 +311,7 @@ def _promote_child_result(source: pathlib.Path, destination: pathlib.Path, docum
 
 
 def _valid_result_document(document: object) -> bool:
-    """Return whether a child document satisfies the closed result-v2 contract."""
+    """Validate result-v2, including embedded or prefix-owned OpenCode handoff."""
     if not isinstance(document, dict) or set(document) != RESULT_FIELDS or document.get("schema") != 2:
         return False
     if document.get("outcome") not in {"succeeded", "failed", "interrupted"} or document.get("phase") not in {"preflight", "apply", "verify"}:
@@ -327,7 +327,8 @@ def _valid_result_document(document: object) -> bool:
         if not isinstance(component, dict) or set(component) != {"name", "disposition", "requested_commit", "observed_commit"}:
             return False
         name = component.get("name")
-        if name not in COMPONENT_DISPOSITIONS or name in observed_names or component.get("disposition") != COMPONENT_DISPOSITIONS[name] or not re.fullmatch(r"[0-9a-f]{40}", component.get("requested_commit", "")):
+        dispositions = ("embedded", "configuration-owned") if name == "opencode" else (COMPONENT_DISPOSITIONS.get(name),)
+        if name not in COMPONENT_DISPOSITIONS or name in observed_names or component.get("disposition") not in dispositions or not re.fullmatch(r"[0-9a-f]{40}", component.get("requested_commit", "")):
             return False
         if component.get("observed_commit") is not None and not re.fullmatch(r"[0-9a-f]{40}", component["observed_commit"]):
             return False
@@ -352,7 +353,7 @@ def _valid_result_document(document: object) -> bool:
     if not isinstance(handoff, dict) or set(handoff) != {"state", "contract_version", "guidance", "components"} or handoff.get("state") != "configuration-pending" or handoff.get("contract_version") != 1:
         return False
     handoff_components = handoff.get("components")
-    expected_handoff = {name for name, disposition in COMPONENT_DISPOSITIONS.items() if disposition == "configuration-owned"}
+    expected_handoff = {item["name"] for item in components if item["disposition"] == "configuration-owned"}
     if not isinstance(handoff_components, list) or len(handoff_components) != len(expected_handoff) or {item.get("name") for item in handoff_components if isinstance(item, dict)} != expected_handoff:
         return False
     if not isinstance(document.get("diagnostic"), str) or not document["diagnostic"] or not isinstance(document.get("log_path"), str) or not document["log_path"].startswith("/"):

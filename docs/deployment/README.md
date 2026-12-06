@@ -34,6 +34,10 @@ actions, preserved paths, image digest, and configuration handoff pin. The
 image's Dockerfile pin. These explicit pins are independent of parent or nested
 Git links; a manifest pin may intentionally differ from a development
 checkout's gitlink.
+An image artifact may separately record `source_revision` when its original build
+source differs from the deployed launcher source. Image installer actions use
+that revision for the managed image name; retained manifests without it keep the
+historical component-revision default.
 
 Schema-1 manifests, bootstrap evidence, receipts, bundles, journals, and
 recovery records are unsupported history. The schema-2 deployer neither reads,
@@ -44,6 +48,14 @@ actions to be root- or current-user-owned and group-writable, as required by
 ACL-managed HPC homes. World-write remains rejected, and `.local`, `.local/bin`,
 installed tools, locks, and recovery state retain their stricter ownership and
 mode checks. This fixed profile requires no public trust option.
+
+The current candidate manifest selects the operator-tested x86_64 base SIF and
+the v2 runtime as **configuration-owned** in its writable npm prefix. Its success
+handoff includes OpenCode plus the three plugin components. It makes no embedded
+v2, new-image, ARM64 or GPU qualification claim. Follow the
+[v2 adoption instructions](opencode-v2-adoption.md), including updating the
+release launcher before using this four-component handoff. Host configuration
+and package installation remain explicit operator steps after component deployment.
 
 ## Developer Deployment
 

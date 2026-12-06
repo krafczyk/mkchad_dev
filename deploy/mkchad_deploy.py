@@ -39,7 +39,6 @@ COMPONENTS = {
     "opencode-project-reload": "configuration-owned",
     "compound-engineering": "configuration-owned",
 }
-CONFIGURATION_COMPONENTS = frozenset(name for name, disposition in COMPONENTS.items() if disposition == "configuration-owned")
 PHASES = ("preflight", "apply", "verify")
 TOKENS = frozenset({"recovery_dir", "staged_image", "component_revision"})
 ARCHITECTURES = frozenset({"x86_64", "aarch64", "ppc64le"})
@@ -122,6 +121,9 @@ def _relative(value: object, label: str) -> str:
 def validate_release_v2_document(document: dict) -> dict:
     """Validate and return a closed schema-2 manifest.
 
+    OpenCode may be image-embedded or configuration-owned in a writable prefix.
+    Both choices leave native package/configuration activation to the operator.
+
     Raises:
         DeploymentError: If component, artifact, action, destination, or
             configuration metadata violates the release contract.
@@ -136,7 +138,8 @@ def validate_release_v2_document(document: dict) -> dict:
         if not isinstance(component, dict) or component.get("name") not in COMPONENTS or component.get("name") in names:
             raise DeploymentError("components must be complete and unique")
         name = component["name"]
-        if component.get("disposition") != COMPONENTS[name] or not SHA1.fullmatch(component.get("commit", "")):
+        dispositions = ("embedded", "configuration-owned") if name == "opencode" else (COMPONENTS[name],)
+        if component.get("disposition") not in dispositions or not SHA1.fullmatch(component.get("commit", "")):
             raise DeploymentError(f"invalid component identity: {name}")
         _repository(component.get("repository"))
         allowed = {"name", "disposition", "repository", "commit"}
@@ -189,7 +192,12 @@ def validate_release_v2_document(document: dict) -> dict:
         raise DeploymentError("malformed artifacts")
     architectures = set()
     for artifact in artifacts["nvim-image"]:
-        if not isinstance(artifact, dict) or set(artifact) != {"architecture", "sha256", "source_filename_class"} or artifact.get("architecture") not in ARCHITECTURES or artifact["architecture"] in architectures or not SHA256.fullmatch(artifact.get("sha256", "")) or artifact.get("source_filename_class") != "raw-nvim-container":
+        if (not isinstance(artifact, dict)
+                or set(artifact) not in ({"architecture", "sha256", "source_filename_class"}, {"architecture", "sha256", "source_filename_class", "source_revision"})
+                or artifact.get("architecture") not in ARCHITECTURES or artifact["architecture"] in architectures
+                or not SHA256.fullmatch(artifact.get("sha256", ""))
+                or artifact.get("source_filename_class") != "raw-nvim-container"
+                or ("source_revision" in artifact and (not isinstance(artifact["source_revision"], str) or not SHA1.fullmatch(artifact["source_revision"])))):
             raise DeploymentError("invalid image artifact")
         architectures.add(artifact["architecture"])
     container_actions = next(component["actions"] for component in components if component["name"] == "container_tools")
@@ -210,6 +218,9 @@ def validate_release_v2_document(document: dict) -> dict:
 
 def validate_result_v2_document(document: dict) -> dict:
     """Validate and return one closed terminal deployment result.
+
+    Configuration handoff follows the result's selected component dispositions,
+    including OpenCode when the selected runtime belongs to a writable prefix.
 
     Raises:
         DeploymentError: If the document is incomplete, future-versioned, or
@@ -237,7 +248,8 @@ def validate_result_v2_document(document: dict) -> dict:
         if not isinstance(component, dict) or set(component) != {"name", "disposition", "requested_commit", "observed_commit"}:
             raise DeploymentError("malformed terminal result components")
         name = component.get("name")
-        if name not in COMPONENTS or name in names or component.get("disposition") != COMPONENTS[name] or not SHA1.fullmatch(component.get("requested_commit", "")):
+        dispositions = ("embedded", "configuration-owned") if name == "opencode" else (COMPONENTS.get(name),)
+        if name not in COMPONENTS or name in names or component.get("disposition") not in dispositions or not SHA1.fullmatch(component.get("requested_commit", "")):
             raise DeploymentError("malformed terminal result components")
         if component.get("observed_commit") is not None and not SHA1.fullmatch(component["observed_commit"]):
             raise DeploymentError("malformed terminal result components")
@@ -269,15 +281,16 @@ def validate_result_v2_document(document: dict) -> dict:
         raise DeploymentError("malformed terminal result handoff")
     _relative(handoff.get("guidance"), "configuration guidance")
     handoff_components = handoff.get("components")
-    if not isinstance(handoff_components, list) or len(handoff_components) != len(CONFIGURATION_COMPONENTS):
+    expected_handoff = {item["name"] for item in components if item["disposition"] == "configuration-owned"}
+    if not isinstance(handoff_components, list) or len(handoff_components) != len(expected_handoff):
         raise DeploymentError("malformed terminal result handoff")
     handoff_names = set()
     for component in handoff_components:
-        if not isinstance(component, dict) or set(component) != {"name", "repository", "commit"} or component.get("name") not in CONFIGURATION_COMPONENTS or component["name"] in handoff_names or not SHA1.fullmatch(component.get("commit", "")):
+        if not isinstance(component, dict) or set(component) != {"name", "repository", "commit"} or component.get("name") not in expected_handoff or component["name"] in handoff_names or not SHA1.fullmatch(component.get("commit", "")):
             raise DeploymentError("malformed terminal result handoff")
         _repository(component.get("repository"))
         handoff_names.add(component["name"])
-    if handoff_names != CONFIGURATION_COMPONENTS:
+    if handoff_names != expected_handoff:
         raise DeploymentError("malformed terminal result handoff")
     if document.get("failed_step") is not None and (not isinstance(document["failed_step"], str) or not document["failed_step"] or len(document["failed_step"]) > 256):
         raise DeploymentError("malformed terminal result failure")
@@ -761,9 +774,16 @@ def _existing(destination: pathlib.Path, component: dict, staged: pathlib.Path) 
     return {"kind": "existing", "head": head, "compliant": head == component["commit"]}
 
 
-def _run_action(action: dict, component: dict, image: pathlib.Path | None, recovery: pathlib.Path, checkout: pathlib.Path):
-    """Run one fixed action argv from its pinned checkout with a finite timeout."""
+def _run_action(action: dict, component: dict, image: pathlib.Path | None, recovery: pathlib.Path, checkout: pathlib.Path, *, image_revision: str | None = None):
+    """Run pinned action argv with a finite timeout.
+
+    For image installer actions, image_revision preserves an older image's
+    actual build source when launcher code is newer. Omission retains the
+    historical component-commit default. Other actions always use their component.
+    """
     values = {"recovery_dir": str(recovery), "staged_image": str(image) if image is not None else "", "component_revision": component["commit"]}
+    if image_revision and action["id"] in {"image-install-preflight", "image-install"}:
+        values["component_revision"] = image_revision
     argv = [str(checkout / action["path"]), *(item if isinstance(item, str) else values[item["token"]] for item in action["args"])]
     environment = os.environ.copy()
     environment.pop("MKCHAD_TRUST_GROUP_WRITABLE_ROOTS", None)
@@ -1176,7 +1196,7 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                     key = component["name"], action["id"]
                     if action["phase"] == "preflight" and (key not in image_action_keys or image_info["choice"] == "install"):
                         current = action_results[key]
-                        _run_action(action, component, staged_image, recovery, staged[component["name"]][1])
+                        _run_action(action, component, staged_image, recovery, staged[component["name"]][1], image_revision=artifact.get("source_revision"))
                         current["status"] = "succeeded"
                         current = None
             phase = "apply"
@@ -1224,7 +1244,7 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                     else:
                         current = item
                         failure_step = f"{item['component']}:{item['id']}"
-                        _run_action(action, component, staged_image, recovery, plans[item["component"]][0])
+                        _run_action(action, component, staged_image, recovery, plans[item["component"]][0], image_revision=artifact.get("source_revision"))
                         item["status"] = "succeeded"
                         current = None
             phase = "verify"
@@ -1234,7 +1254,7 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                     failure_step = f"{item['component']}:{item['id']}"
                     component = deployed[item["component"]]
                     action = action_specs[(item["component"], item["id"])]
-                    _run_action(action, component, staged_image, recovery, plans[item["component"]][0])
+                    _run_action(action, component, staged_image, recovery, plans[item["component"]][0], image_revision=artifact.get("source_revision"))
                     item["status"] = "succeeded"
                     current = None
             for name, component in deployed.items():

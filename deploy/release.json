@@ -5,7 +5,7 @@
       "name": "msk_containers",
       "disposition": "deployed",
       "repository": "git@github.com:krafczyk/msk_containers",
-      "commit": "506eb6785b550904ccc793517ab09d255c070806",
+      "commit": "c8712bf9ec195d3d865127436953f8458c2459c2",
       "destination": {
         "root": "xdg_data_home",
         "path": "mkchad/components/msk_containers"
@@ -56,7 +56,7 @@
       "name": "mkchad",
       "disposition": "deployed",
       "repository": "git@github.com:krafczyk/mkchad",
-      "commit": "aeab439db26fdd635bebfc5298271e7f077b6a74",
+      "commit": "2022b746dd49f7e25139b5d5572a6e0e2efb596e",
       "destination": {
         "root": "xdg_config_home",
         "path": "mkchad"
@@ -68,7 +68,7 @@
       "name": "container_tools",
       "disposition": "deployed",
       "repository": "git@github.com:krafczyk/container_tools",
-      "commit": "eae504da664a6f683306f7830e106626077c2e68",
+      "commit": "54599d8852362ce83e061b56beaeb5dc78fe83f3",
       "destination": {
         "root": "xdg_data_home",
         "path": "mkchad/components/msk_containers/container_tools"
@@ -79,7 +79,7 @@
       "name": "opencode-db",
       "disposition": "deployed",
       "repository": "git@github.com:krafczyk/opencode-db.git",
-      "commit": "4fea5c262b649723549e0ee4adfedfcf70c12f8b",
+      "commit": "48fe2862579b95ec4eaabaa3333658bfaec69ac7",
       "destination": {
         "root": "xdg_data_home",
         "path": "mkchad/components/opencode-db"
@@ -107,45 +107,41 @@
     },
     {
       "name": "opencode",
-      "disposition": "embedded",
+      "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/opencode.git",
-      "commit": "a5bd24d4a20178ed550f91e6b771068cca18a0b3"
+      "commit": "c0f406d5532e1751a1becca47389de157c03c2b6"
     },
     {
       "name": "opencode.nvim",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/opencode.nvim",
-      "commit": "37033dc157ac4c05c1e1525fe2fc9e87ae83e2ac"
+      "commit": "52d848181a8b1fd9f57500666651b26184250dfc"
     },
     {
       "name": "opencode-project-reload",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/opencode-project-reload.git",
-      "commit": "eab3ae6b70fdb10a110824f7c0bf1d008945e355"
+      "commit": "43eff7221419a8d3549f664263a9e28a922b19c2"
     },
     {
       "name": "compound-engineering",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/compound-engineering-plugin.git",
-      "commit": "f94077c23d7af2340778890f9d65fde7a69e6a95"
+      "commit": "eb1725c769469e031ed140c054da3b1236dd530c"
     }
   ],
   "artifacts": {
     "nvim-image": [
       {
         "architecture": "x86_64",
-        "sha256": "1556dd0a845b06c250677bcef10f929a48b0fe5adee1e0506e8c44e685efca5b",
-        "source_filename_class": "raw-nvim-container"
-      },
-      {
-        "architecture": "aarch64",
-        "sha256": "c893bb39f3e6996f053789ff5c031e7f1fe527a53956f3cf0cf6e891ded372f2",
+        "sha256": "0443a4be2062ffaf281930edbc6c767a5d01c94094052ee4f3ea56a93407e4a3",
+        "source_revision": "6fcffc71925143efc3875fea446b325d67c1426e",
         "source_filename_class": "raw-nvim-container"
       }
     ]
   },
   "configuration": {
     "contract_version": 1,
-    "guidance": "docs/deployment/configuration-contract-v1.md"
+    "guidance": "docs/deployment/opencode-v2-adoption.md"
   }
 }

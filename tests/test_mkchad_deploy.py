@@ -44,6 +44,41 @@ class DeploymentContractTests(unittest.TestCase):
             self.assertIn("repository", component)
             self.assertIn("commit", component)
 
+    def test_v2_overlay_is_configuration_owned_and_keeps_the_tested_base_image(self):
+        """Represent the tested writable-prefix runtime without relabelling its SIF."""
+        component = next(item for item in self.release["components"] if item["name"] == "opencode")
+        self.assertEqual(component["disposition"], "configuration-owned")
+        self.assertEqual(component["commit"], "c0f406d5532e1751a1becca47389de157c03c2b6")
+        self.assertEqual(self.release["artifacts"]["nvim-image"], [{
+            "architecture": "x86_64", "sha256": "0443a4be2062ffaf281930edbc6c767a5d01c94094052ee4f3ea56a93407e4a3",
+            "source_revision": "6fcffc71925143efc3875fea446b325d67c1426e",
+            "source_filename_class": "raw-nvim-container",
+        }])
+        self.assertEqual(self.deploy.validate_release_v2_document(self.release), self.release)
+
+    def test_embedded_v1_disposition_remains_accepted(self):
+        """Keep the prior embedded-runtime contract usable for retained releases."""
+        legacy = copy.deepcopy(self.release)
+        component = next(item for item in legacy["components"] if item["name"] == "opencode")
+        component["disposition"] = "embedded"
+        legacy["artifacts"]["nvim-image"][0].pop("source_revision")
+        self.assertEqual(self.deploy.validate_release_v2_document(legacy), legacy)
+
+    def test_image_actions_keep_the_image_build_revision_independent_of_launchers(self):
+        """Avoid renaming an existing SIF as though newer launcher source built it."""
+        with tempfile.TemporaryDirectory(prefix="image-revision-", dir="/tmp/mkchad-v1") as directory:
+            root = pathlib.Path(directory)
+            script = root / "action.py"
+            script.write_text("#!/usr/bin/env python3\nimport json,pathlib,sys\npathlib.Path(__file__).with_suffix('.json').write_text(json.dumps(sys.argv[1:]))\n")
+            script.chmod(0o700)
+            component = {"name": "msk_containers", "commit": "c" * 40}
+            action = {"id": "image-install", "path": script.name, "args": [{"token": "component_revision"}]}
+            self.deploy._run_action(action, component, root / "image.sif", root, root, image_revision="6" * 40)
+            self.assertEqual(json.loads(script.with_suffix('.json').read_text()), ["6" * 40])
+            action["id"] = "host-tools-install"
+            self.deploy._run_action(action, component, root / "image.sif", root, root, image_revision="6" * 40)
+            self.assertEqual(json.loads(script.with_suffix('.json').read_text()), ["c" * 40])
+
     def test_deployment_lock_parent_is_private_for_new_and_existing_state(self):
         """Create or tighten the current-user-owned lifecycle interlock parent."""
         with tempfile.TemporaryDirectory(prefix="deployment-lock-", dir="/tmp/mkchad-v1") as temporary:
@@ -64,7 +99,7 @@ class DeploymentContractTests(unittest.TestCase):
         component = next(component for component in self.release["components"] if component["name"] == "opencode-db")
         self.assertEqual(component["disposition"], "deployed")
         self.assertEqual(component["repository"], "git@github.com:krafczyk/opencode-db.git")
-        self.assertEqual(component["commit"], "4fea5c262b649723549e0ee4adfedfcf70c12f8b")
+        self.assertEqual(component["commit"], "48fe2862579b95ec4eaabaa3333658bfaec69ac7")
         self.assertEqual(component["destination"], {"root": "xdg_data_home", "path": "mkchad/components/opencode-db"})
         self.assertEqual(
             component["actions"],
@@ -373,6 +408,8 @@ class DeploymentContractTests(unittest.TestCase):
             lambda value: value["artifacts"]["nvim-image"].clear(),
             lambda value: value["artifacts"].__setitem__("container-tools-package", []),
             lambda value: value["artifacts"]["nvim-image"][0].__setitem__("sha256", "bad"),
+            lambda value: value["artifacts"]["nvim-image"][0].__setitem__("source_revision", "bad"),
+            lambda value: value["artifacts"]["nvim-image"][0].__setitem__("source_revision", 42),
         )
         for mutate in mutations:
             with self.subTest(mutate=mutate):
