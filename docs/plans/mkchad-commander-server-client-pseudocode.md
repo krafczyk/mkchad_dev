@@ -28,7 +28,7 @@ Servers form a distributed mesh. Each server authenticates its caller, then rela
 
 ### `Client`
 
-The client process presents a CLI/TUI interface to execute certain actions.
+The first client is a CLI for listing local SSH activity, inspecting its evidence, and ending explicitly selected SSH processes. Add TUI actions incrementally over the same operations. In terminal listings and diagnostics, visibly escape untrusted control characters and embedded line breaks; dispatch by opaque selection ID, never by displayed text.
 
 * Present a list or graph of known nodes with mkchad-commander-server processes running on them
 * Request nested tmux connection to a tmux session on another node
@@ -190,7 +190,7 @@ end_ssh_activity(selected IDs) → outcome per ID:
 
 For example, `-L` in an external client's startup arguments is **observed** evidence of a requested forward. A check tying the live listener to that process **confirms the listener**, not end-to-end service reachability. Its provenance stays external. Conversely, a Commander launch record establishes who started a process, not whether it is still alive.
 
-The client asks the origin for its link table and shows the evidence and known dependents before selection. Ending a shared master can disconnect multiple sessions and forwards, including ones Commander cannot enumerate. To cancel an individual Commander-managed forward, use `release_leg` instead. Automatic disconnect cleanup only releases Commander's claims; ending an externally started SSH client requires the operator's explicit selection. If a platform cannot bind termination to the listed process instance, that row is inspect-only.
+The client offers two distinct actions. **Release forward** drops the selected forward claim via `release_leg`. **End SSH process** shows the origin, selected process instance and known dependents before dispatch; a shared master may have additional sessions or forwards Commander cannot enumerate. Automatic disconnect cleanup only releases Commander's claims; ending an externally started SSH client requires the operator's explicit selection. If a platform cannot bind termination to the listed process instance, that row is inspect-only.
 
 ### S2. Establish a direct neighbor and reuse its control endpoint
 
@@ -341,6 +341,8 @@ segment_layouts(path, action):
     prefer no transit listener; when joining segments needs a new listener, prefer a private Unix socket
     never silently substitute loopback TCP on a transit node; report no usable route if a private join is unavailable
     keep the requested source listener (e.g. browser port on Schumann) distinct from these internal joins
+    honor an authorized operator's explicit service-port request; show the node and bind address
+        (loopback is host-wide) without requiring a trusted-site flag or checking the application's login policy
 
 match_x11(session request, transport):
     for --no-x11: request no X11 on this session (ssh -x); leave other sessions on the master unchanged
