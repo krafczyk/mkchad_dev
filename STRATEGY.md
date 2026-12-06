@@ -35,9 +35,9 @@ Treat authentication, persistent terminals, and client-facing forwards as distin
 
 _Why it serves the approach:_ It removes repeated login and tunnel setup while keeping each increment useful on its own.
 
-### Distributed servers and worker discovery
+### Distributed servers and route discovery
 
-Build a distributed system of `mkchad-server` instances. Each server enumerates workers on its local machine and can connect to other servers to exchange service and inventory information. A server running on the client connects to the longer-lived Schumann server and exposes its view of available workers, their nodes, services, and available resources, including information learned from other servers with its origin and freshness retained.
+Each server reports its own sessions, resources, configured services and direct links. The client queries reachable servers to build a map and can request a forward between any two known nodes, including its own. Each hop's originating server manages its part of the route. The initial design has two roles: client and server.
 
 Servers coordinate discovery and connections; OpenSSH carries terminal and service traffic. Establish this architecture incrementally, without requiring every role in the earliest SSH slice. Session creation supplies an initial directory and command; full workspace snapshots and environment recovery are outside the current direction.
 
@@ -45,7 +45,7 @@ _Why it serves the approach:_ It makes remote work easier to locate and enter wi
 
 ### HPC orchestration and coordination
 
-Build toward Commander detecting existing deployments, deploying missing components, and setting up server connections and SSH routes. Extend this into cluster/resource discovery and later Slurm allocation workflows, compute-node server startup, and worker-initiated expansion.
+Build toward Commander detecting existing deployments, deploying missing components, and setting up server connections and SSH routes. Extend this into cluster/resource discovery and later Slurm allocation workflows and compute-node server startup.
 
 Once an end-to-end detect/deploy/connect workflow works, refine connection-management logic using that experience. This discovery, deployment, and orchestration work comes before clipboard integration; OSC 52 and any necessary clipboard/X11 bridge remain a later increment.
 

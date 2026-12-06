@@ -6,7 +6,7 @@
 
 ### `Server`
 
-Each server listens on a private Unix-domain control socket by default, observes its own node, and communicates with its direct peers and any local workers. It manages SSH connections originating on its node. The client gathers these local views to build the map and choose a route.
+Each server listens on a private Unix-domain control socket by default, observes its own node, and communicates with its direct peers. It manages SSH connections originating on its node. The client gathers these local views to build the map and choose a route.
 
 Servers form a distributed mesh. Each server authenticates its caller, then relays authorized requests over its own connection to the next neighbor. Private Unix socket to private Unix socket is the default. Either end of a configured forward can instead be loopback TCP; a control hop with TCP at either end requires a peer-authenticated session. Only the two servers on that hop hold its pairing material, in memory.
 
@@ -15,7 +15,7 @@ Servers form a distributed mesh. Each server authenticates its caller, then rela
 * node resources
 * slurm environment if it exists
 * available tmux sessions
-* connected workers
+* configured service endpoints on this node
 * Effective inbound SSH authentication policy for the relevant account and source, where known
 * Usable outbound SSH masters and the number of active Commander paths this node relays
 * A list of other servers we are currently maintaining a connection to
@@ -35,15 +35,16 @@ The client process presents a CLI/TUI interface to execute certain actions.
 * Forward X11 to the requesting client's display by default for shells, commands and tmux attachments. `--no-x11` requests a session with X11 forwarding disabled.
 * Build a node map by querying reachable servers, starting with the local server. Compare routes by expected authentication effort, hops, and each relay's active path count and configured cost.
 * Request a direct SSH link from one selected endpoint to another, even when automatic routing would choose a relay.
+* Request a chain of port forwards between any two known nodes. The listener belongs to the selected source node, which need not be the requesting laptop.
 
 ## Local configuration and socket placement
 
-**Proposed layout:** `server.toml` and `client.toml` under `$XDG_CONFIG_HOME/mkchad-commander/` (default `~/.config/mkchad-commander/`). The directory is private to the operator (`0700`); create config files with mode `0600`. A home directory on Lustre can hold both files. Each process reads its role's settings on the machine where it runs and applies that node's profile over the common defaults.
+**Proposed layout:** `server.jsonc` and `client.jsonc` (JSON with comments) under `$XDG_CONFIG_HOME/mkchad-commander/` (default `~/.config/mkchad-commander/`). The directory is private to the operator (`0700`); create config files with mode `0600`. A home directory on Lustre can hold both files. Each process reads its role's settings on the machine where it runs and applies that node's profile over the common defaults.
 
 | File | What it tunes |
 |---|---|
-| `server.toml` | `socket_dir`, peer and forward rules, wallclock and CPU rotation thresholds |
-| `client.toml` | Entry server, discovery budget, route costs, X11 preference (on by default); an explicit request such as `--no-x11` wins for that connection |
+| `server.jsonc` | `socket_dir`, peers, services and forward rules, wallclock and CPU rotation thresholds |
+| `client.jsonc` | Entry server, discovery budget, route costs, X11 preference (on by default); an explicit request such as `--no-x11` wins for that connection |
 
 ```text
 socket_directory(node, server settings) → private runtime directory or reason:
@@ -53,7 +54,7 @@ socket_directory(node, server settings) → private runtime directory or reason:
     if privacy cannot be enforced or a socket pathname cannot be bound: report path and reason
 ```
 
-The server puts its control socket, helper pairing socket, and Commander-created Unix forward listeners under that directory. The local client and helper resolve the same server endpoint from the node's settings; SSH peers use the endpoint on the destination node. A pathname visible on two nodes through Lustre does **not** make a Unix listener reachable across those nodes. For example, two headnodes can read one shared `server.toml` but each bind `control.sock` in its own node-local runtime directory. Pairing secrets still live only in memory.
+The server puts its control socket, helper pairing socket, and Commander-created Unix forward listeners under that directory. The local client and helper resolve the same server endpoint from the node's settings; SSH peers use the endpoint on the destination node. A pathname visible on two nodes through Lustre does **not** make a Unix listener reachable across those nodes. Two headnodes can read one shared `server.jsonc` but each bind `control.sock` in its own node-local runtime directory. Pairing secrets still live only in memory.
 
 ## Shared vocabulary
 
@@ -63,7 +64,9 @@ The server puts its control socket, helper pairing socket, and Commander-created
 SSHLink     = origin and target endpoint description, direction and other properties
 SSHRoute    = name, list of SSHLinks
 ServerKey   = reported node name, server's own listening endpoint (socket path or TCP port), reported OS username
-WorkerKey   = origin server, stable worker ID
+ForwardRequest = route ID, source node and listen endpoint, destination node and target endpoint
+LinkRecord  = origin, authenticated destination/account, owned or borrowed, local control handle,
+              supported operations, managed forward specs and their claims
 Connection  = client connection ID, selected route, attachment, owned forward legs
 Neighbor    = expected peer identity, SSHLink, saved local control endpoint, last check
 LocalFacts  = this node's inventory, locally negotiated SSHLinks, direct peer status
@@ -74,13 +77,15 @@ NodeMap     = client's details by server identity, directed control and SSH edge
               failed or unfinished queries and their reasons
 ```
 
-A route describes where to connect. An SSH master is a running transport on the machine that started it. A connection can use that master without owning it. A worker's service declaration identifies a service on its node; it cannot change the route or host verification policy.
+A route describes where to connect. An SSH master is a running transport on the machine that started it. A connection can use that master without owning it. A target port or configured service name is interpreted on the selected destination; it does not change SSH host verification or forward policy.
+
+**SSH compatibility:** Use the installed SSH client's documented interfaces for login, shell/exec, PTY and ordinary TCP local forwarding (`-L`). A jump route can be a chain of those plain forwards; it does not require `ProxyJump` or a private multiplexing protocol. Probe each hop for optional facilities such as ControlMaster operations and Unix-socket forwarding. Without multiplexing, use a separate managed SSH transport where supported; without stream-local forwarding, use TCP only under the authenticated TCP profile. If an action needs an unavailable capability, identify the hop and capability.
 
 ## mkchad-commander-server
 
 ### S1. Observe this node
 
-**Draft choice:** one server per operator per node. A laptop, relay and headnode run the same loop. A node with zero workers is still a node in the graph.
+**Draft choice:** one server per operator per node. A laptop, relay and headnode run the same loop.
 
 ```text
 cold_start(node, site profile):
@@ -93,16 +98,16 @@ cold_start(node, site profile):
     handle local changes and peer checks; authenticate and authorize requests before dispatch
 
 refresh_local():
-    collect observe_node(), observe_work(), observe_links(), inbound_policy() and relay_load()
+    collect observe_node(), observe_sessions_and_services(), observe_links(), inbound_policy() and relay_load()
     keep these facts locally with their check times for the next details request
 
 observe_node():
     read node capacity, allocation and observed availability separately
     query local Slurm context and SSH listener information; distinguish absent from unknown
 
-observe_work():
-    list this operator's tmux sessions, including those without workers
-    list local worker registrations and services; flag lost or unconfirmed registrations
+observe_sessions_and_services():
+    list this operator's tmux sessions and locally configured service endpoints
+    distinguish a configured endpoint from one checked to be listening
 
 observe_links():
     consider any known ControlMaster this account can access, including masters started outside Commander
@@ -165,11 +170,19 @@ probe_peer(candidate) → ready neighbor or reason:
     otherwise: mark the old entry unusable and call connect_neighbor(candidate)
 
 connect_neighbor(candidate):
-    reuse an accessible matching outbound master; if none is usable, negotiate SSH or return login required
+    borrow an accessible matching outbound master; otherwise open_managed_link(candidate)
     acquire the configured mesh-owned SSH forward (S4)
     open_peer_session(candidate, forward); on failure release the new claim
     save the verified Neighbor locally; reconcile configured on-connect rules
     return the neighbor, reporting any optional rule failures separately
+
+open_managed_link(candidate):
+    record a pending LinkRecord privately on the origin node before launching SSH
+    complete host verification and any interactive login; detach the established transport
+        from Commander's terminal and process lifetime using the site's supported launcher
+    use a dedicated control socket or an independently supervised service handle for cancellation
+    verify the handle reaches the expected transport before marking the record ready
+    if independent lifetime and later cancellation cannot both be provided, report unsupported
 
 send_to_neighbor(peer, request):
     relay the authorized request on our authenticated session; do not attach a password
@@ -205,18 +218,16 @@ handle_path(request, remaining path):
     send_to_neighbor(next peer, request with remaining suffix)
 
 acquire_leg(owner, rule) → local endpoint or failure:
-    serialize changes on this local master; reuse a matching managed leg or create one
+    authorize this route and rule locally; recheck the next hop and its endpoint capabilities
+    borrow a verified matching transport or open_managed_link for this leg; report any login required
+    serialize changes on this local link; reuse a matching managed leg or create one
     bind a private socket for Unix control traffic or loopback for a TCP rule; report conflicts
-    record owner's claim and return the local endpoint
-
-forward_service(Connection, path, service):
-    confirm the service at its origin; acquire legs from destination back toward the client
-    each hop owner forwards to the endpoint returned by the next hop
-    return the client endpoint on success; on failure unwind new claims and report uncertain legs
+    record owner's claim and exact installed rule in the LinkRecord; return the local endpoint
 
 release_leg(owner, rule):
     drop this owner's claim; cancel a managed leg only when its last claim is gone
-    preserve operator-owned forwards and shared masters
+    cancel by exact forward spec, or stop its dedicated managed transport via its verified handle
+    preserve operator-owned forwards and borrowed masters; retire an owned link only after last use
 
 peer_disconnected(peer connection):
     mark that connection down; release its claims on forwards originating here
@@ -254,7 +265,7 @@ attempt_handoff():
 
 **Socket and SSH ownership:** After `fork`, both processes' descriptors reference the same kernel sockets. Keep the **listener** for new arrivals and the **accepted and outbound streams** for existing peers. The outgoing parent must not unlink the pathname, call `shutdown` on a shared socket, run disconnect handlers or stop an SSH master. Existing OpenSSH forwards can continue if their SSH processes survive parent exit. A child cannot inherit the parent's ability to wait on an SSH subprocess as its own child; any required supervision must survive separately or rotation must be deferred. Likewise, copying memory alone is insufficient for a multithreaded or non-fork-safe protocol runtime.
 
-**Cold recovery:** If the serving process dies without handing off, use `cold_start`. Recheck surviving SSH transports and forwards and use the SSH helper to re-pair affected peers. No pairing secrets are written to disk for either path.
+**Cold recovery:** If the serving process dies without handing off, use `cold_start`. Reconcile private, credential-free LinkRecords against live handles, destination/account and forward evidence, including pending setups. Re-adopt confirmed links; mark ambiguous ones unknown rather than duplicating a forward or killing by saved PID. Rotation inherits these records without stopping the detached transports. Account or allocation teardown can still end them. Use the SSH helper to re-pair affected peers; no pairing secrets are written to disk.
 
 **Acceptance check:** Keep an authenticated peer stream and SSH forward active during rotation. After the old PID exits, the next request on that same stream and a new connection at the same pathname must both succeed, with no new SSH login, pairing or duplicated action. Separately, force a pre-transfer readiness failure and confirm that the parent still serves both paths.
 
@@ -279,11 +290,11 @@ record_details(reply):
     never expand an already visited identity again this pass, even in a cycle
     keep configured SSH options as route candidates, not as evidence of a control connection
 
-choose_path(map, target, action) → proposed route and cost:
+choose_path(map, source, target, action) → proposed route and cost:
     resolve a selected service to its origin node; filter SSH options by direction,
         operator policy, action capability and whether required login interaction is available
-    filter candidate session transports with match_x11 before comparing hop costs
-    find the path with the lowest sum of hop_cost among those candidates
+    for session actions, filter candidate transports with match_x11 before comparing hop costs
+    find the path from source to target with the lowest sum of hop_cost among those candidates
     if none exists: report no eligible route in this map, including discovery gaps
     show the selected hops and cost breakdown: master reuse, estimated login and relay load
 
@@ -316,7 +327,20 @@ prepare_action(target, action):
     if a master expired or a hop failed: update its cost/status and reselect before dispatch
     if the chosen route needs login, give OpenSSH the terminal on that hop's origin
         or report login required; confirm the resulting link before continuing
-    for requested services, call forward_service and display each active endpoint
+    for requested services, call request_jump with this client's node as source
+
+request_jump(map, ForwardRequest) → route ID and listener on source, or failed hop:
+    validate both nodes and endpoint permissions; resolve a named service on the destination
+    path = choose_path(map, source node, destination node, port forward)
+    next endpoint = target endpoint on destination node
+    for each hop A → B in reverse path order:
+        send acquire_leg(route ID, rule) to A over its authenticated control path
+        rule: listen on A and forward over A → B to next endpoint on B
+        use requested listener on source; use a private intermediate listener otherwise
+        next endpoint = confirmed listener on A
+    return the route ID, source node and its listener after every owner confirms
+    on failure or cancellation: ask owners to release this route's acquired claims in reverse acquisition order
+        report uncertain legs for reconciliation; leave other routes' claims intact
 
 request_direct(origin, destination, action):
     deliver the request to origin over its existing control path, even if the client is elsewhere
@@ -369,11 +393,13 @@ open_shell(target, terminal):
     return the exit status or disconnect reason; release this Connection's claims
 ```
 
-Both actions use SSH directly and work without tmux or a worker. Detection/deployment of missing servers and clipboard integration remain later roadmap work.
+Both actions use SSH directly and work without tmux. Detection/deployment of missing servers and clipboard integration remain later roadmap work.
 
 ## Walkthrough for review: two laptops, one Delta login
 
 1. A's client asks its local server for details and learns it peers with Schumann. It asks Schumann through that peer connection, learns Schumann peers with Delta, then requests Delta's own details through both maintained connections. A records a back-edge if Delta lists Schumann, without querying Schumann twice.
 2. A's direct option to Delta is expected to require MFA. For a `--no-x11` shell, both existing masters via Schumann are eligible. For the default shell, if the Delta master was started without X11 or points at a different laptop's display, A can still use Schumann for transit and open a fresh X11-enabled connection from A to Delta. The route estimate includes the new Delta login.
-3. B builds its own map and sees **Delta** with zero workers and a tmux session named `analysis`. B requests `analysis` through an outer tmux layer on Schumann. A can select Delta and run `pwd`, without entering B's pane or starting a worker.
+3. B selects Delta's `analysis` tmux session through an outer layer on Schumann. Separately, A requests a listener **on Schumann** for a port on a compute node reachable via Delta. Delta installs the compute-facing leg first; Schumann forwards to Delta's confirmed listener. A gets the Schumann endpoint; the forwarded bytes never pass through A. Choosing A as the source uses the same routine.
 4. A disconnects. B stays attached, and the Schumann–Delta peer's forward remains. If Delta disconnects from Schumann, Schumann closes its Delta-dependent forwards. B's server releases its own dependent legs when it learns of the loss; its healthy peer connection to Schumann remains available for other routes.
+
+**Link ownership check:** Rotate the server that started one of the SSH links, then cancel the route from its successor. Verify the listener carried traffic across rotation, closes on cancellation, and an unrelated forward on a borrowed master still works. Repeat after a cold server restart to exercise LinkRecord reconciliation.

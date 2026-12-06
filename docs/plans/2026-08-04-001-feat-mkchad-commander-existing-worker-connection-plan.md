@@ -12,6 +12,8 @@ execution: code
 
 # mkchad-commander SSH and Named-Session Connection Roadmap
 
+**Initial delivery scope (December 2026):** The [working pseudocode](mkchad-commander-server-client-pseudocode.md) supersedes the worker-based requirements and acceptance examples below for the initial implementation. Plan against clients, servers, named sessions and explicit forwarding endpoints only. The October roadmap is retained as design history; worker discovery, registration and lifecycle are not initial deliverables.
+
 ## Direction Update — 2026-10-24
 
 This revision records the eventual target and an incremental delivery order. It
