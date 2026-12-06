@@ -6,6 +6,11 @@ automatically. Scope: Schumann, x86_64, Node24, CPU profile, existing qualified
 base SIF plus the selected writable-prefix packages. Use the exact image/package
 identities in [qualification](opencode-v2-qualification.md).
 
+For the normal local installation path, use the
+[developer workflow](opencode-v2-developer.md). It requires no release tag and
+installs native runtime packages as part of `mkchad_develop.py`. The tagged
+release path below remains an optional alternative with its separate handoff.
+
 ## 1. Retain the coherent original
 
 Before changing the production generation, use its existing lifecycle owner to
@@ -39,8 +44,9 @@ Retain the previous installed release launcher, then install the updated
 `deploy/mkchad_release.py` as `~/.local/bin/mkchad-release` using the existing
 documented provisioning step. The updated validator accepts both retained
 embedded-runtime results and the new four-component runtime/configuration
-handoff. The release must be committed, published and tagged before invoking
-the public release command; preparation does not invent a release tag.
+handoff. For this optional tagged-release path, the release must be committed,
+published and tagged before invoking the public release command. Developer
+deployment instead uses clean local component commits and needs no release tag.
 
 ## 3. Deploy components, then apply host configuration
 

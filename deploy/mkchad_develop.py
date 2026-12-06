@@ -18,6 +18,7 @@ import uuid
 
 import mkchad_deploy as deploy
 import mkchad_release as release
+import opencode_runtime
 
 
 BUILD_ROOT = pathlib.Path("/tmp/mkchad-v1/container-tools-runtime-boundary")
@@ -221,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     promotes the direct developer result to the shared latest-result path. A
     nonempty ``CONTAINER_TOOLS_C_COMPILER`` environment value selects the exact
     absolute compiler used for the required static host-tool build.
+    A workspace ``deploy/opencode-runtime.json`` additionally selects the native
+    packages installed through nvim_shell; it never starts/migrates OpenCode.
 
     Args:
         argv: Optional CLI arguments; process arguments are used when omitted.
@@ -255,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
                         _reclaim_stale_build_runs()
                         temporary = pathlib.Path(tempfile.mkdtemp(prefix=f"run-{run_id}-", dir=BUILD_ROOT))
                         try:
+                            runtime = opencode_runtime.select(workspace, deploy._developer_child)
+                            runtime_arguments = {"runtime_plan": runtime} if runtime is not None else {}
                             status = deploy.execute_developer_deployment(
                                 workspace,
                                 args.image.absolute(),
@@ -264,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
                                 result_path=result_path,
                                 run_id=run_id,
                                 replace_partial=args.replace_partial,
+                                **runtime_arguments,
                             )
                             document, issue = _load_result(result_path, run_id, log_path, status)
                             if issue is None:

@@ -1,0 +1,117 @@
+# Install v2 through the developer workflow
+
+The parent repository and configuration source both use `mkchad-v1-2`.
+No release tag or `mkchad-release` invocation is needed. This workflow installs
+the selected checkouts, host tools and native npm packages, then leaves source
+configuration application and service activation to the operator.
+Use Python 3.11 or newer, consistent with the installed database utility.
+
+## Prepare a clean checkout
+
+Update the parent branch and initialize the recorded component revisions:
+
+```sh
+git switch mkchad-v1-2
+git pull --ff-only origin mkchad-v1-2
+git submodule update --init --recursive
+```
+
+The developer command accepts clean committed child HEADs, including detached
+submodule HEADs. It does not require a release tag or published local child
+commits. For v2 it also records `opencode` source identity and snapshots the
+needed `opencode-project-reload` and `config_files` public inputs. Their selected artifacts must correspond
+to those source revisions; changing OpenCode source requires updating the
+matching artifact selection in `deploy/opencode-runtime.json`.
+
+If the current workspace contains unrelated child work, use a fresh clone rather
+than copying that dirty tree or resetting it. A recursive clone of this parent
+branch obtains the recorded v2 database-tool revision independently of any
+concurrent v1 checkout:
+
+```sh
+git clone --branch mkchad-v1-2 --recurse-submodules \
+  git@github.com:krafczyk/mkchad_dev.git /your/chosen/mkchad-v2-deploy
+```
+
+## Rehearse migration before changing production
+
+A repository copy contains source code, not the production session database.
+For a real-data rehearsal, stop the original service with its lifecycle owner,
+then retain a coherent copy of the declared v1 main/auxiliary databases,
+sidecars/absences, credentials, configuration and referenced files. Preserve
+that retained set unchanged and make a separate working copy for migration.
+Use separate HOME/all XDG/cache/runtime/service roots and an explicit database
+path so the copy cannot fall back to production state.
+
+The existing `deploy/opencode_v2_rehearsal.py --compiled` driver exercises
+generated fixtures only; it does not accept an arbitrary production-copy path.
+Its successful source-to-output accounting and exact rollback are described in
+[migration](opencode-v2-migration.md). Running it from a copied checkout does not
+turn it into a test of the operator's actual history. A copied-data migration
+run needs its explicit copy location, declared inputs and authorization before
+native migration, preservation comparison and reopen checks. It is a separate
+step; the installer below never opens or migrates a session database.
+
+A copied database can still refer to original project/attachment paths. Keep the
+initial migration check free of prompts/tools, account for those references and
+confirm the session's location before using a copy interactively. Do not bulk
+replace stored paths or project IDs as a substitute for supported placement.
+
+If production resumes writing after the rehearsal snapshot, that snapshot is
+not the final cutover database. Retain a fresh quiescent cutover set and migrate
+its working copy so newer sessions/messages are not left behind.
+
+## Install the developer components
+
+Retain the current writable npm prefix/configuration/data for rollback and stop
+the production generation before changing its packages. From the clean parent
+checkout on the host, using the tested CPU profile:
+
+```sh
+MKCHAD_GPU=none ./deploy/mkchad_develop.py \
+  --image "$(realpath "$HOME/containers/neovim.sif")"
+```
+
+Use the actual tested SIF. An identical active image is reused without image
+mutation. Ordinary dirty-work, lifecycle and build locks remain in effect.
+The command:
+
+1. Stages selected clean local checkouts and public runtime sources.
+2. Prepares digest-checked OpenCode/usage archives and the controls tarball.
+3. Installs/verifies component checkouts, the image when needed and host tools.
+4. Uses the normal `nvim_shell` bootstrap and real Node/npm to install the three
+   local archives in `linux-x64-node24`, with lifecycle scripts disabled.
+5. Verifies the selected prefix bytes and records package/source evidence in the
+   developer result. A compliant prefix skips package download/installation.
+
+Network access is needed for public package preparation and npm dependencies on
+the first update. No server is started, no prompt is submitted and no migration
+is performed. Failures retain the existing developer log/result and earlier
+successful work; repair the reported step and rerun. There is no deployment
+`--dry-run` flag: an isolated target rehearsal is distinct from installation.
+
+## Apply configuration and activate
+
+Independently update the main configuration checkout:
+
+```sh
+git -C "$HOME/config_files" fetch origin
+git -C "$HOME/config_files" switch mkchad-v1-2
+git -C "$HOME/config_files" pull --ff-only origin mkchad-v1-2
+```
+
+Use its existing installation/materialization procedure to apply host settings.
+Preserve the managed password/TLS configuration and existing lazy-lock entries;
+update only the declared editor plugin with `:Lazy update opencode.nvim`. Do not copy trial paths, trial password
+or trial session/credential database into production.
+Quit the old Neovim/TUI and restart them after configuration/plugin updates;
+already-loaded clients retain their startup configuration.
+
+After any separately authorized copied-data migration has been accepted, activate
+through the lifecycle owner and repeat the already successful host checks:
+TLS/version, provider prompt, editor context, inspection/re-sync and idle reload
+with retained history. Keep the coherent original until rollback retention is
+decided. Rollback restores that original runtime/config/data set together, not
+v1 on a migrated database. See [adoption](opencode-v2-adoption.md) for retention
+and recovery details; its release-tag instructions apply only to tagged release
+deployment, not this developer path.

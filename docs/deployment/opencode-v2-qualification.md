@@ -14,7 +14,7 @@ checkout. Image installer actions retain that original build identity.
 
 `deploy/release.json` is authoritative for the eight component source commits
 and the single admitted base image. Schumann source settings are applied
-independently from `config_files/schumann-mkchad-v1-2`, pinned for this preparation
+independently from `config_files/mkchad-v1-2`, pinned for the initial preparation
 at `419b788d267bf58cbc410fcb028b00c35a44c521`.
 
 | Runtime artifact | Selection |
@@ -68,3 +68,18 @@ bytes. They are a deployment rehearsal, not a live-target dry run or a fresh SIF
 runtime qualification. The public release command has no `--dry-run` option;
 do not invoke it against production merely to check preparation. Its actual
 activation still requires a published release tag and the operator steps below.
+
+The preferred developer path instead uses `mkchad_develop.py` and needs no
+release tag. Its declared native runtime step stages the public packages,
+snapshots the local controls/configuration source, installs through real
+Node/npm in `nvim_shell` and probes the selected Node/prefix before reporting
+success. It never starts OpenCode or performs migration. See the
+[developer sequence](opencode-v2-developer.md).
+
+The developer extension passed 167 deployment/recovery Python tests, including
+the native package lifecycle/interlock cases. Its real public archives were
+prepared, digest-checked and installed in an isolated Node/npm prefix, then
+loaded by the released server/real TUI. The actual Node24/prefix predicate also
+passed independently. These checks reuse the unchanged static-builder/source
+gate evidence above; they do not claim a new host-container installation or a
+migration of private copied history.

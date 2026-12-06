@@ -1,6 +1,11 @@
 # MkChad Deployment
 
-`mkchad-release` is the release deployment command. It supports one trusted
+For local development installations, use `./deploy/mkchad_develop.py --image PATH`
+from the parent checkout. The [v2 developer workflow](opencode-v2-developer.md)
+uses `mkchad-v1-2`, clean recorded component commits and the tested native npm
+packages; no release tag is needed.
+
+`mkchad-release` is the separate tagged-release deployment command. It supports one trusted
 operator on a trusted host. Provision the release-owned launcher at
 `~/.local/bin/mkchad-release` before deploying the first schema-2 release.
 
@@ -142,6 +147,22 @@ Developer runs atomically publish a mode-tagged result at the shared
 failure, and log evidence. That result is diagnostic evidence, not release
 authority. The release manifest, release CLI and launcher handoff, and
 schema-2 release result remain unchanged.
+
+When the workspace declares `deploy/opencode-runtime.json`, developer deployment
+also records clean local `opencode` source identity and snapshots the needed
+`opencode-project-reload` and `config_files` inputs. The selected OpenCode/controls release artifacts must
+match those source commits. Missing/outdated native packages participate in the
+same inactivity interlock as checkout/tool changes. Before target mutation it
+prepares the digest-checked public archives and exact controls tarball. After
+host tools/image setup it installs the packages through the ordinary
+`nvim_shell`/Node/npm path and verifies the resulting prefix. A matching prefix
+skips download/install on repeat runs. Runtime package/source evidence is added
+to the developer result. No server starts and no session database is opened.
+
+Workspaces without the declaration keep the legacy checkout-only behavior. Host
+configuration application remains independent. Production database migration is
+an explicit subsequent operation on separately authorized data, not an installer
+side effect.
 
 ## Deployment Flow
 

@@ -1013,7 +1013,7 @@ def _result(release: dict, roots: dict[str, pathlib.Path], artifact: dict, run_i
     return {"schema": 2, "run_id": run_id, "release": tag, "started_at": started_at, "completed_at": _timestamp(), "outcome": outcome, "phase": phase, "components": components, "artifact": {"architecture": artifact["architecture"], "expected_sha256": artifact["sha256"], "observed_sha256": observed_image}, "actions": actions, "configuration_handoff": {"state": "configuration-pending", "contract_version": 1, "guidance": release["configuration"]["guidance"], "components": [{"name": item["name"], "repository": item["repository"], "commit": item["commit"]} for item in release["components"] if item["disposition"] == "configuration-owned"]}, "failed_step": failed_step, "diagnostic": REDACT.sub(r"\1=<redacted>", diagnostic)[:4096], "log_path": str(log_path)}
 
 
-def developer_result(admission: dict, *, actions: list[dict], artifact: dict, image: dict, run_id: str, started_at: str, log_path: pathlib.Path, outcome: str, phase: str, failed_step: str | None, diagnostic: str) -> dict:
+def developer_result(admission: dict, *, actions: list[dict], artifact: dict, image: dict, run_id: str, started_at: str, log_path: pathlib.Path, outcome: str, phase: str, failed_step: str | None, diagnostic: str, runtime_plan=None) -> dict:
     """Build the mode-tagged developer result from local-workspace evidence.
 
     Args:
@@ -1028,6 +1028,8 @@ def developer_result(admission: dict, *, actions: list[dict], artifact: dict, im
         phase: Last deployment phase reached.
         failed_step: Failed action/checkout identifier, when any.
         diagnostic: Bounded terminal diagnostic.
+        runtime_plan: Optional native-prefix plan supplying public package/source
+            evidence; omitted for the legacy checkout-only workflow.
 
     Returns:
         A mode-tagged developer result with selected/observed component commits.
@@ -1042,13 +1044,16 @@ def developer_result(admission: dict, *, actions: list[dict], artifact: dict, im
         with contextlib.suppress(Exception):
             observed = _git(["rev-parse", "HEAD"], _destination(roots, profile[name])).stdout.strip()
         components.append({"name": name, "requested_commit": admission["commits"][name], "observed_commit": observed})
-    return {
+    result = {
         "mode": "developer", "run_id": run_id, "workspace": admission["parent"], "started_at": started_at, "completed_at": _timestamp(),
         "outcome": outcome, "phase": phase, "components": components,
         "artifact": {"architecture": artifact["architecture"], "requested_sha256": image["supplied_sha256"], "observed_sha256": image["active_sha256"]},
         "image": image,
         "actions": actions, "failed_step": failed_step, "diagnostic": REDACT.sub(r"\1=<redacted>", diagnostic)[:4096], "log_path": str(log_path),
     }
+    if runtime_plan is not None:
+        result["runtime"] = runtime_plan.evidence()
+    return result
 
 
 def _timestamp() -> str:
@@ -1066,7 +1071,7 @@ def _publish(path: pathlib.Path, document: dict, *, validate=True):
     os.replace(temporary, path)
 
 
-def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathlib.Path | None, *, developer: bool, log_path: pathlib.Path, result_path: pathlib.Path, replace_partial: bool, staging_root: pathlib.Path | None, stage_sources, recheck_sources, install_host_tools, result_builder) -> int:
+def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathlib.Path | None, *, developer: bool, log_path: pathlib.Path, result_path: pathlib.Path, replace_partial: bool, staging_root: pathlib.Path | None, stage_sources, recheck_sources, install_host_tools, result_builder, runtime_plan=None) -> int:
     """Run the shared target procedure from already-selected component sources.
 
     Source selection differs between release and developer modes; destination
@@ -1099,6 +1104,8 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
             if not developer and image_info["supplied_sha256"] != artifact["sha256"]:
                 raise DeploymentError("caller image digest does not match the release artifact")
         staged = stage_sources(deployed, staging)
+        if runtime_plan is not None:
+            runtime_plan.stage(staging, _stage)
         for name, component in deployed.items():
             _validate_actions(component, staged[name][1])
         recheck_sources()
@@ -1172,13 +1179,17 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
             recovery.mkdir(mode=0o700)
             host_mismatches = _host_tool_mismatches(staged, roots["home"])
             checkout_mutation = any(not plan["compliant"] for _, plan in plans.values())
-            mutation_required = checkout_mutation or any(mismatch is not None for mismatch in host_mismatches.values()) or image_info["choice"] == "install"
+            runtime_compliant = runtime_plan is None or runtime_plan.compliant(roots)
+            mutation_required = checkout_mutation or any(mismatch is not None for mismatch in host_mismatches.values()) or image_info["choice"] == "install" or not runtime_compliant
             if active and mutation_required:
                 raise DeploymentError(
                     "managed service is active and target is not completely compliant",
                     category="lifecycle-status",
                     action="stop the managed service, then rerun the deployment",
                 )
+            if not runtime_compliant:
+                failure_step = "opencode-runtime-prepare"
+                runtime_plan.prepare(staging)
             staged_image = None
             if image_info["choice"] == "install":
                 assert image is not None and image_info["supplied_sha256"] is not None
@@ -1276,6 +1287,24 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
             diagnostic = "developer deployment verified" if developer else "deployment verified; configuration is pending"
             failure_step = "container-tools-install"
             install_host_tools(staged["container_tools"][1], deployed["container_tools"]["commit"], staging)
+            if runtime_plan is not None:
+                phase = "apply"
+                current = {"component": "msk_containers", "id": "opencode-runtime-install", "phase": "apply", "status": "pending"}
+                actions.append(current)
+                failure_step = "opencode-runtime-install"
+                if runtime_compliant:
+                    current["status"] = "skipped-compliant"
+                else:
+                    runtime_plan.install(roots, _capture)
+                    current["status"] = "succeeded"
+                phase = "verify"
+                current = {"component": "msk_containers", "id": "opencode-runtime-verify", "phase": "verify", "status": "pending"}
+                actions.append(current)
+                failure_step = "opencode-runtime-verify"
+                runtime_plan.verify(roots, _capture)
+                current["status"] = "succeeded"
+                runtime_plan.state = "verified"
+                current = None
             _publish(result_path, result_builder(roots, actions, "succeeded", phase, None, diagnostic, started_at, image_info), validate=not developer)
             return 0
     except KeyboardInterrupt:
@@ -1545,7 +1574,7 @@ def execute_deployment(repo: pathlib.Path, image: pathlib.Path, *, release_tag: 
     )
 
 
-def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | None, *, installer: Callable[[pathlib.Path, str, pathlib.Path], None], staging_root: pathlib.Path, log_path: pathlib.Path, result_path: pathlib.Path, run_id: str, replace_partial: bool = False) -> int:
+def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | None, *, installer: Callable[[pathlib.Path, str, pathlib.Path], None], staging_root: pathlib.Path, log_path: pathlib.Path, result_path: pathlib.Path, run_id: str, replace_partial: bool = False, runtime_plan=None) -> int:
     """Deploy clean local child commits through the regular target procedure.
 
     Args:
@@ -1562,6 +1591,10 @@ def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | 
         run_id: Invocation UUID.
         replace_partial: Whether the operator asserted a legacy partial target
             without lifecycle tooling is inactive.
+        runtime_plan: Optional frozen native-prefix selection. It snapshots its
+            public sources, prepares packages before mutation, participates in
+            the existing inactivity check, then installs/verifies the prefix
+            without starting OpenCode or opening session data.
 
     Returns:
         Zero on verified success, otherwise two after publishing failure state,
@@ -1589,7 +1622,8 @@ def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | 
         deployed, artifact, image, developer=True, log_path=log_path, result_path=result_path, replace_partial=replace_partial, staging_root=staging_root,
         stage_sources=lambda _components, staging: stage_developer_sources(admission, staging), recheck_sources=lambda: recheck_developer_workspace(admission),
         install_host_tools=installer,
-        result_builder=lambda _roots, actions, outcome, phase, failed_step, diagnostic, started, image_info: developer_result(admission, actions=actions, artifact=artifact, image=image_info, run_id=run_id, started_at=started, log_path=log_path, outcome=outcome, phase=phase, failed_step=failed_step, diagnostic=diagnostic),
+        result_builder=lambda _roots, actions, outcome, phase, failed_step, diagnostic, started, image_info: developer_result(admission, actions=actions, artifact=artifact, image=image_info, run_id=run_id, started_at=started, log_path=log_path, outcome=outcome, phase=phase, failed_step=failed_step, diagnostic=diagnostic, runtime_plan=runtime_plan),
+        runtime_plan=runtime_plan,
     )
 
 
