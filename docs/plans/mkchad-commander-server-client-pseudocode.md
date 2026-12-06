@@ -68,7 +68,10 @@ SSHRoute    = name, list of SSHLinks
 ServerKey   = reported node name, server's own listening endpoint (socket path or TCP port), reported OS username
 ForwardRequest = route ID, source node and listen endpoint, destination node and target endpoint
 LinkRecord  = origin, authenticated destination/account, owned or borrowed, local control handle, optional SSH PID,
-              supported operations, managed forward specs and their claims
+               supported operations, managed forward specs and their claims
+SSHActivityRow = origin ServerKey, process-instance selection ID, session/forward summary,
+                 provenance (Commander-started / external / unknown), evidence per fact
+Evidence    = fact, status (observed / confirmed / unknown), source, last checked
 Connection  = client connection ID, selected route, attachment, owned forward legs
 Neighbor    = expected peer identity, SSHLink, saved local control endpoint, last check
 LocalFacts  = this node's inventory, locally negotiated SSHLinks, direct peer status
@@ -112,7 +115,7 @@ observe_sessions_and_services():
     distinguish a configured endpoint from one checked to be listening
 
 observe_links():
-    correlate the local SSH activity inventory with LinkRecords; discovery alone creates no ownership claim
+    refresh the local SSH link table with estimate_ssh_activity(); discovery alone creates no ownership claim
     consider any known ControlMaster this account can access, including masters started outside Commander
     check usability for its authenticated destination and account; report the directed hop and capabilities
     distinguish X11 enabled with a known display context, disabled, and unknown; never publish X11 cookies
@@ -165,22 +168,29 @@ The helper uses a Unix socket **on the destination**; SSH need not support forwa
 ### Inspect and manage this account's SSH activity
 
 ```text
-list_ssh_activity() → activity rows, visibility gaps:
-    enumerate this account's visible local SSH client processes using the node's process interface
-    for each, record an opaque selection ID bound to this node and process instance (not just PID)
-    summarize destination, TTY/session, master or multiplexed client, and local/remote/dynamic forwards
-        as observable; correlate SSH options with available socket, control and Commander records
-    label each fact as requested, verified or unknown; a startup argument does not prove a forward is live
-    return only structured fields, not raw command lines or environments
+estimate_ssh_activity() → SSHActivityRows, visibility gaps:
+    enumerate this account's visible local SSH client processes; join with LinkRecords by process instance
+    identify each row by its origin node and opaque process-instance ID, never by destination or PID alone
+    mark Commander-started only for a matching launch record; keep external or unknown provenance otherwise
+    record evidence for destination, TTY/session, master and local/remote/dynamic forwards separately
+    mark inferences observed, facts verified by a matching live check confirmed, and unresolved facts unknown
+    return structured summaries and check times; retain missing observations as stale when a scan is incomplete
+
+request_cancellation(origin, selected IDs):         # client
+    send end_ssh_activity(selected IDs) through the authenticated mesh to the server that issued the IDs
+    return its outcome per selection; if the reply is lost after dispatch, report unknown and refresh the list
 
 end_ssh_activity(selected IDs) → outcome per ID:
     on the selected node, authorize the operator request; resolve exactly those process instances
     for each selection, verify it is still this account's SSH client using a stable process handle
     if verified: request graceful termination through that handle and check whether it exited
+    if identity changed or cannot be confirmed: leave the current process alone
     return ended, already gone, still running, or unverifiable for each; refresh affected links
 ```
 
-The client asks the selected node for its list, shows known dependents, then sends the selected IDs back to that same node over the control path. Ending a shared master can disconnect multiple sessions and forwards, including ones Commander cannot enumerate. To cancel an individual Commander-managed forward, use `release_leg` instead. Automatic disconnect cleanup only releases Commander's claims; ending an externally started SSH client requires the operator's explicit selection. If a platform cannot bind termination to the listed process instance, that row is inspect-only.
+For example, `-L` in an external client's startup arguments is **observed** evidence of a requested forward. A check tying the live listener to that process **confirms the listener**, not end-to-end service reachability. Its provenance stays external. Conversely, a Commander launch record establishes who started a process, not whether it is still alive.
+
+The client asks the origin for its link table and shows the evidence and known dependents before selection. Ending a shared master can disconnect multiple sessions and forwards, including ones Commander cannot enumerate. To cancel an individual Commander-managed forward, use `release_leg` instead. Automatic disconnect cleanup only releases Commander's claims; ending an externally started SSH client requires the operator's explicit selection. If a platform cannot bind termination to the listed process instance, that row is inspect-only.
 
 ### S2. Establish a direct neighbor and reuse its control endpoint
 
