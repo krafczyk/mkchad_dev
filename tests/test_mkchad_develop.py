@@ -120,6 +120,196 @@ class DeveloperWorkspaceTests(unittest.TestCase):
             arguments.extend(("--container-tools-source", str(source)))
         return arguments
 
+    def _deploy_selected(self, arguments, *, lifecycle="inactive", fail_action=None, interrupt_action=None):
+        """Drive real selection/staging/checkouts while replacing container/build effects."""
+        command = load_developer_command()
+        home = self.root / "home"
+        environment = {
+            "HOME": str(home), "XDG_CONFIG_HOME": str(self.root / "config"),
+            "XDG_DATA_HOME": str(self.root / "data"), "XDG_STATE_HOME": str(self.root / "state"),
+            "NVIM_CONTAINER_DIR": str(home / "containers"),
+        }
+        if lifecycle is not None:
+            path = home / ".local/bin/mkchad-opencode-server"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = json.dumps({"schema": 1, "ok": True, "command": "status", "status": lifecycle})
+            path.write_text("#!/bin/sh\nprintf '%s\\n' '" + payload + "'\n")
+            path.chmod(0o755)
+        self.selected_actions = []
+
+        def action(spec, component, image, _recovery, checkout, **_kwargs):
+            self.selected_actions.append((component["name"], spec["id"]))
+            if spec["id"] == fail_action:
+                raise self.deploy.DeploymentError("fixture action failed")
+            if spec["id"] == interrupt_action:
+                raise KeyboardInterrupt
+            if spec["id"] == "host-tools-install":
+                for source in self.deploy._installer_sources(checkout):
+                    target = home / ".local/bin" / source.name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source, target)
+                    target.chmod(0o755)
+            if spec["id"] == "opencode-db-install":
+                target = home / ".local/bin/opencode-db"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(checkout / "bin/opencode-db", target)
+                target.chmod(0o755)
+            if spec["id"] == "image-install":
+                directory = home / "containers"
+                directory.mkdir(parents=True, exist_ok=True)
+                target = directory / "selected.sif"
+                shutil.copyfile(image, target)
+                (directory / "neovim.sif").unlink(missing_ok=True)
+                (directory / "neovim.sif").symlink_to(target.name)
+
+        with mock.patch.dict(os.environ, environment, clear=False), mock.patch.object(
+            command.pathlib.Path, "cwd", return_value=self.workspace
+        ), mock.patch.object(command, "BUILD_ROOT", self.root / "build-root"), mock.patch.object(
+            command.deploy, "execute_developer_deployment", side_effect=self.deploy.execute_developer_deployment
+        ), mock.patch.object(self.deploy, "_runtime_image"), mock.patch.object(
+            self.deploy, "_run_action", side_effect=action
+        ), mock.patch.object(command, "_install_host_tools") as installer:
+            status = command.main(arguments)
+        self.selected_installer_calls = installer.call_args_list
+        self.selected_result = json.loads((self.root / "state/mkchad/deploy/latest-result.json").read_text())
+        return status
+
+    def test_component_names_validate_before_any_deployment_state_access(self):
+        """Reject unknown/empty selectors and incompatible image arguments up front."""
+        command = load_developer_command()
+        invalid = ("", ",", "mkchad,", "mkchad,,opencode-db", "unknown", "opencode.nvim")
+        with mock.patch.object(command.release, "_state_root", side_effect=AssertionError("state access")), contextlib.redirect_stderr(io.StringIO()):
+            for names in invalid:
+                with self.subTest(names=names), self.assertRaises(SystemExit) as error:
+                    command.main(["--install-component", names])
+                self.assertEqual(error.exception.code, 2)
+            for arguments in ([], ["--install-component", "msk_containers"], ["--install-component", "mkchad", "--image", "unused.sif"]):
+                with self.subTest(arguments=arguments), self.assertRaises(SystemExit):
+                    command.main(arguments)
+
+    def test_comma_separated_repeated_components_skip_unselected_dirty_sources(self):
+        """Only chosen checkout groups participate in source admission and apply."""
+        (self.msk / "unrelated-work").write_text("keep")
+        (self.tools / "unrelated-work").write_text("keep")
+        self.assertEqual(self._deploy_selected(["--install-component", " mkchad , opencode-db ", "--install-component", "mkchad"]), 0)
+        self.assertEqual(self.selected_result["selected_components"], ["mkchad", "opencode-db"])
+        self.assertEqual([item["name"] for item in self.selected_result["components"]], ["mkchad", "opencode-db"])
+        self.assertEqual(self.selected_result["image"]["decision"], "preserved")
+        self.assertTrue((self.root / "config/mkchad/init.lua").is_file())
+        self.assertTrue((self.root / "home/.local/bin/opencode-db").is_file())
+        self.assertFalse((self.root / "data/mkchad/components/msk_containers").exists())
+        self.assertFalse(self.selected_installer_calls)
+        self.assertTrue(all(name == "opencode-db" for name, _action in self.selected_actions))
+
+    def test_single_config_selection_does_not_require_other_source_checkouts(self):
+        """An uninitialized unrelated child must not block a selected config update."""
+        shutil.rmtree(self.msk)
+        shutil.rmtree(self.database)
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad"]), 0)
+        self.assertEqual(self.selected_result["selected_components"], ["mkchad"])
+        self.assertEqual(self.selected_actions, [])
+        self.assertFalse(self.selected_installer_calls)
+
+    def test_msk_selection_includes_tools_but_not_other_groups(self):
+        """The declared msk dependency is installed and recorded without scope creep."""
+        self.assertEqual(self._deploy_selected([*self._command_args(), "--install-component", "msk_containers"]), 0)
+        self.assertEqual(self.selected_result["selected_components"], ["msk_containers", "container_tools"])
+        self.assertEqual(len(self.selected_installer_calls), 1)
+        self.assertTrue((self.root / "data/mkchad/components/msk_containers/container_tools/tool.sh").exists())
+        self.assertFalse((self.root / "config/mkchad").exists())
+        self.assertFalse((self.root / "data/mkchad/components/opencode-db").exists())
+        self.assertTrue(all(name == "msk_containers" for name, _action in self.selected_actions))
+
+    def test_standalone_tools_require_installed_parent_then_preserve_it(self):
+        """Do not create a partial parent directory or update its unselected revision."""
+        self.assertEqual(self._deploy_selected(["--install-component", "container_tools"]), 2)
+        self.assertIn("component-prerequisite", self.selected_result["diagnostic"])
+        self.assertFalse((self.root / "data/mkchad/components/msk_containers").exists())
+        self.assertEqual(self._deploy_selected([*self._command_args(), "--install-component", "msk_containers"]), 0)
+        parent = self.root / "data/mkchad/components/msk_containers"
+        before = self._commit_value(parent)
+        (self.tools / "tool.sh").write_text("#!/bin/sh\nexit 1\n")
+        self._commit(self.tools, "new tools")
+        (self.msk / "unrelated-work").write_text("keep")
+        self.assertEqual(self._deploy_selected(["--install-component", "container_tools"]), 0)
+        self.assertEqual(self._commit_value(parent), before)
+        self.assertEqual(self._commit_value(parent / "container_tools"), self._commit_value(self.tools))
+        self.assertEqual(self.selected_result["selected_components"], ["container_tools"])
+        self.assertEqual(self.selected_actions, [])
+        self.assertEqual(len(self.selected_installer_calls), 1)
+
+    def test_config_only_update_preserves_unselected_dirty_targets_and_host_tools(self):
+        """An explicit selection must not inspect, reset or reinstall unrelated targets."""
+        self.assertEqual(self._deploy_selected(self._command_args()), 0)
+        msk = self.root / "data/mkchad/components/msk_containers"
+        database = self.root / "data/mkchad/components/opencode-db"
+        for target in (msk, database):
+            (target / "local-work").write_text("preserve")
+        host = self.root / "home/.local/bin/opencode-db"
+        host.write_text("modified unselected host launcher")
+        (self.database / "local-work").write_text("preserve source")
+        before = (self._commit_value(msk), self._commit_value(database), host.read_bytes(), (self.root / "home/containers/selected.sif").read_bytes())
+        (self.mkchad / "init.lua").write_text("return { selected = true }\n")
+        self._commit(self.mkchad, "selected update")
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad"]), 0)
+        self.assertEqual(self._commit_value(self.root / "config/mkchad"), self._commit_value(self.mkchad))
+        self.assertEqual(before, (self._commit_value(msk), self._commit_value(database), host.read_bytes(), (self.root / "home/containers/selected.sif").read_bytes()))
+        self.assertEqual((msk / "local-work").read_text(), "preserve")
+        self.assertEqual((database / "local-work").read_text(), "preserve")
+        self.assertFalse(self.selected_installer_calls)
+        self.assertEqual(self.selected_actions, [])
+
+    def test_selected_mutation_still_requires_inactivity(self):
+        """Component filtering does not bypass the global service lifecycle gate."""
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad"], lifecycle="healthy"), 2)
+        self.assertIn("lifecycle-status", self.selected_result["diagnostic"])
+        self.assertFalse((self.root / "config/mkchad").exists())
+        self.assertFalse(self.selected_installer_calls)
+
+    def test_compliant_selected_config_allows_active_service_despite_unselected_mismatch(self):
+        """Unselected source/target drift must not turn a verify-only rerun into mutation."""
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad"]), 0)
+        (self.database / "local-work").write_text("unrelated")
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad"], lifecycle="healthy"), 0)
+        self.assertEqual(self.selected_actions, [])
+        self.assertFalse(self.selected_installer_calls)
+
+    def test_selected_sources_are_rechecked_without_admitting_unselected_changes(self):
+        """Subset staging retains source-change detection without widening admission."""
+        admission = self.deploy.admit_developer_workspace(self.workspace, components=("mkchad",))
+        staging = self.root / "selected-staging"
+        staging.mkdir()
+        self.deploy.stage_developer_sources(admission, staging)
+        (self.database / "local-work").write_text("unrelated")
+        self.deploy.recheck_developer_workspace(admission)
+        (self.mkchad / "init.lua").write_text("return { changed = true }")
+        with self.assertRaisesRegex(self.deploy.DeploymentError, "source changed while staging"):
+            self.deploy.recheck_developer_workspace(admission)
+
+    def test_selected_config_preserves_missing_lifecycle_partial_target_guard(self):
+        """A missing lifecycle command still needs an explicit inactivity assertion."""
+        launcher = self.root / "home/.local/bin/nvim_shell"
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text("existing")
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad"], lifecycle=None), 2)
+        self.assertIn("lifecycle-prerequisite", self.selected_result["diagnostic"])
+        self.assertFalse((self.root / "config/mkchad").exists())
+        self.assertEqual(self._deploy_selected(["--install-component", "mkchad", "--replace-partial"], lifecycle=None), 0)
+        self.assertEqual(launcher.read_text(), "existing")
+
+    def test_selected_action_failure_and_interruption_can_be_retried(self):
+        """Publish bounded subset results and retain only the selected partial work."""
+        arguments = ["--install-component", "opencode-db"]
+        self.assertEqual(self._deploy_selected(arguments, fail_action="opencode-db-install"), 2)
+        self.assertEqual(self.selected_result["outcome"], "failed")
+        self.assertEqual(self.selected_result["failed_step"], "opencode-db:opencode-db-install")
+        self.assertEqual(self._deploy_selected(arguments, interrupt_action="opencode-db-install"), 2)
+        self.assertEqual(self.selected_result["outcome"], "interrupted")
+        self.assertEqual(self._deploy_selected(arguments), 0)
+        self.assertEqual(self.selected_result["selected_components"], ["opencode-db"])
+        self.assertFalse((self.root / "config/mkchad").exists())
+        self.assertFalse(self.selected_installer_calls)
+
     def test_clean_unpublished_heads_are_staged_from_local_objects_with_dirty_parent_allowed(self):
         (self.workspace / "parent-untracked").write_text("allowed\n", encoding="ascii")
         (self.tools / "unpublished").write_text("snapshot\n", encoding="ascii")

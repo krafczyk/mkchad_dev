@@ -64,6 +64,7 @@ OPENCODE_DB_ACTIONS = [
     {"id": "opencode-db-verify", "phase": "verify", "path": "bin/install_opencode_db.sh", "args": ["--check"]},
 ]
 DEPLOYED_COMPONENTS = tuple(name for name, disposition in COMPONENTS.items() if disposition == "deployed")
+HOST_LAUNCHERS = ("nvim", "nvim_shell", "nvim_clear_data", "nvim_clear_npm_global", "mkchad", "mkchad-container-bootstrap", "mkchad-status-host-evidence", "mkchad-opencode-server-image", "mkchad-opencode-server", "install_nvim_container")
 
 
 class DeploymentError(RuntimeError):
@@ -488,6 +489,8 @@ def _stage(component: dict, staging: pathlib.Path, source: pathlib.Path | None =
 
 def _overlay_container_tools(staged: dict[str, tuple[pathlib.Path, pathlib.Path]], components: dict[str, dict]):
     """Replace the staged msk nested checkout with the independent tools snapshot."""
+    if "msk_containers" not in staged or "container_tools" not in staged:
+        return
     nested = staged["msk_containers"][1] / "container_tools"
     if nested.is_symlink():
         nested.unlink()
@@ -504,25 +507,26 @@ def _stage_release_sources(components: dict[str, dict], staging: pathlib.Path) -
 
 
 def _developer_components(commits: dict[str, str]) -> dict[str, dict]:
-    """Build the fixed developer deployment profile for selected local commits."""
-    return {
+    """Build the developer deployment profile for only the selected local commits."""
+    components = {
         "msk_containers": {
-            "name": "msk_containers", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["msk_containers"], "commit": commits["msk_containers"],
+            "name": "msk_containers", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["msk_containers"],
             "destination": {"root": "xdg_data_home", "path": "mkchad/components/msk_containers"}, "actions": [dict(action) for action in DEVELOPER_ACTIONS],
         },
         "container_tools": {
-            "name": "container_tools", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["container_tools"], "commit": commits["container_tools"],
+            "name": "container_tools", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["container_tools"],
             "destination": {"root": "xdg_data_home", "path": "mkchad/components/msk_containers/container_tools"}, "actions": [],
         },
         "mkchad": {
-            "name": "mkchad", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["mkchad"], "commit": commits["mkchad"],
+            "name": "mkchad", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["mkchad"],
             "destination": {"root": "xdg_config_home", "path": "mkchad"}, "actions": [], "preserved_paths": ["opencode-server.json", "lazy-lock.json"],
         },
         "opencode-db": {
-            "name": "opencode-db", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["opencode-db"], "commit": commits["opencode-db"],
+            "name": "opencode-db", "disposition": "deployed", "repository": DEVELOPER_REPOSITORIES["opencode-db"],
             "destination": {"root": "xdg_data_home", "path": "mkchad/components/opencode-db"}, "actions": [dict(action) for action in OPENCODE_DB_ACTIONS],
         },
     }
+    return {name: dict(component, commit=commits[name]) for name, component in components.items() if name in commits}
 
 
 def _workspace_status(path: pathlib.Path) -> list[tuple[str, str]]:
@@ -567,21 +571,27 @@ def _developer_child(path: pathlib.Path, name: str, *, allow_nested: bool = Fals
     return commit.stdout.strip()
 
 
-def admit_developer_workspace(workspace: pathlib.Path) -> dict:
-    """Select four clean child commits from one canonical developer workspace.
+def admit_developer_workspace(workspace: pathlib.Path, *, components: tuple[str, ...] = DEPLOYED_COMPONENTS) -> dict:
+    """Select clean child commits from one canonical developer workspace.
 
     Args:
         workspace: Parent MkChad Git top-level containing the expected children.
+        components: Checkout groups to admit, defaulting to all four. Selecting
+            msk_containers also admits its container_tools dependency. An empty
+            tuple admits only the parent for runtime-only deployment.
 
     Returns:
         Parent identity plus exact source paths and selected child commit IDs.
 
     Raises:
-        DeploymentError: If the layout, child identity, commit, or cleanliness
-            check fails.
+        DeploymentError: If a group name is unknown or the layout, child identity,
+            commit, or cleanliness check fails.
 
     This function reads Git metadata but does not stage or mutate target paths.
     """
+    if set(components) - set(DEPLOYED_COMPONENTS):
+        raise DeploymentError("unknown developer component selection")
+    selected = set(components) | ({"container_tools"} if "msk_containers" in components else set())
     try:
         workspace = workspace.resolve(strict=True)
         top = pathlib.Path(_git(["rev-parse", "--show-toplevel"], workspace).stdout.strip()).resolve(strict=True)
@@ -589,17 +599,15 @@ def admit_developer_workspace(workspace: pathlib.Path) -> dict:
         raise DeploymentError("current directory is not the parent Git top level") from exc
     if workspace != top:
         raise DeploymentError("current directory is not the parent Git top level")
-    msk, tools, mkchad, opencode_db = workspace / "msk_containers", workspace / "msk_containers" / "container_tools", workspace / "mkchad", workspace / "opencode-db"
-    commits = {
-        "msk_containers": _developer_child(msk, "msk_containers", allow_nested=True),
-        "container_tools": _developer_child(tools, "container_tools"),
-        "mkchad": _developer_child(mkchad, "mkchad"),
-        "opencode-db": _developer_child(opencode_db, "opencode-db"),
+    sources = {
+        name: workspace / ("msk_containers/container_tools" if name == "container_tools" else name)
+        for name in DEPLOYED_COMPONENTS if name in selected
     }
+    commits = {name: _developer_child(path, name, allow_nested=name == "msk_containers") for name, path in sources.items()}
     parent_head = _git(["rev-parse", "--verify", "HEAD^{commit}"], workspace, check=False).stdout.strip()
     return {
         "parent": {"path": str(workspace), "revision": parent_head if SHA1.fullmatch(parent_head) else None, "dirty": bool(_workspace_status(workspace))},
-        "sources": {"msk_containers": msk, "container_tools": tools, "mkchad": mkchad, "opencode-db": opencode_db},
+        "sources": sources,
         "commits": commits,
     }
 
@@ -609,7 +617,7 @@ def recheck_developer_workspace(admission: dict):
 
     Args:
         admission: Result from :func:`admit_developer_workspace` containing the
-            four selected source paths and commit IDs.
+            selected source paths and commit IDs.
 
     Returns:
         ``None`` when every source remains clean at its selected commit.
@@ -642,8 +650,8 @@ def stage_developer_sources(admission: dict, staging: pathlib.Path) -> dict[str,
     Raises:
         DeploymentError: If an exact commit cannot be staged.
 
-    The nested container-tools checkout is overlaid in staged msk_containers;
-    no final deployment destination is changed.
+    When both are selected, the nested container-tools checkout is overlaid in
+    staged msk_containers; no final deployment destination is changed.
     """
     components = _developer_components(admission["commits"])
     staged = {name: _stage(component, staging, admission["sources"][name]) for name, component in components.items()}
@@ -846,14 +854,16 @@ def _installer_sources(msk_checkout: pathlib.Path) -> list[pathlib.Path]:
     """Return the exact host-tool files owned by the pinned installer checkout."""
     bin_dir = msk_checkout / "nvim" / "bin"
     paths = set(bin_dir.glob("*.sh"))
-    paths.update(path for path in (bin_dir / name for name in ("nvim", "nvim_shell", "nvim_clear_data", "nvim_clear_npm_global", "mkchad", "mkchad-container-bootstrap", "mkchad-status-host-evidence", "mkchad-opencode-server-image", "mkchad-opencode-server", "install_nvim_container")) if path.is_file())
+    paths.update(path for path in (bin_dir / name for name in HOST_LAUNCHERS) if path.is_file())
     return sorted(paths, key=lambda path: path.name)
 
 
-def _managed_paths(roots: dict[str, pathlib.Path], msk_checkout: pathlib.Path, caller_image: pathlib.Path | None) -> list[pathlib.Path]:
-    """Return pre-existing installer-owned paths, excluding the caller artifact."""
-    paths = [roots["home"] / ".local" / "bin" / source.name for source in _installer_sources(msk_checkout)]
+def _managed_paths(roots: dict[str, pathlib.Path], msk_checkout: pathlib.Path | None, caller_image: pathlib.Path | None) -> list[pathlib.Path]:
+    """Return lifecycle evidence without requiring an unselected source checkout."""
+    names = [source.name for source in _installer_sources(msk_checkout)] if msk_checkout is not None else HOST_LAUNCHERS
+    paths = [roots["home"] / ".local" / "bin" / name for name in names]
     paths.append(roots["home"] / ".local" / "bin" / "opencode-db")
+    paths.append(roots["home"] / ".local" / "bin" / "container-tools")
     container_dir = pathlib.Path(os.environ.get("NVIM_CONTAINER_DIR", roots["home"] / "containers"))
     paths.extend((container_dir / "neovim.sif", container_dir / "neovim.previous.sif"))
     if container_dir.exists():
@@ -874,11 +884,15 @@ def _host_tool_mismatch(msk_checkout: pathlib.Path, home: pathlib.Path) -> str |
 
 
 def _host_tool_mismatches(staged: dict[str, tuple[pathlib.Path, pathlib.Path]], home: pathlib.Path) -> dict[str, str | None]:
-    """Return independent managed-launcher compliance observations by component."""
-    launcher = home / ".local" / "bin" / "opencode-db"
-    source = staged["opencode-db"][1] / "bin" / "opencode-db"
-    opencode_db_mismatch = "opencode-db" if launcher.is_symlink() or not launcher.is_file() or stat.S_IMODE(launcher.stat().st_mode) != 0o755 or _digest(launcher) != _digest(source) else None
-    return {"msk_containers": _host_tool_mismatch(staged["msk_containers"][1], home), "opencode-db": opencode_db_mismatch}
+    """Return managed-launcher compliance for selected components only."""
+    mismatches = {}
+    if "msk_containers" in staged:
+        mismatches["msk_containers"] = _host_tool_mismatch(staged["msk_containers"][1], home)
+    if "opencode-db" in staged:
+        launcher = home / ".local" / "bin" / "opencode-db"
+        source = staged["opencode-db"][1] / "bin" / "opencode-db"
+        mismatches["opencode-db"] = "opencode-db" if launcher.is_symlink() or not launcher.is_file() or stat.S_IMODE(launcher.stat().st_mode) != 0o755 or _digest(launcher) != _digest(source) else None
+    return mismatches
 
 
 def _active_image_observation(home: pathlib.Path) -> dict:
@@ -1017,7 +1031,7 @@ def developer_result(admission: dict, *, actions: list[dict], artifact: dict, im
     """Build the mode-tagged developer result from local-workspace evidence.
 
     Args:
-        admission: Selected parent and four child source identities.
+        admission: Selected parent and child source identities.
         actions: Current deployment action-result records.
         artifact: Selected architecture metadata.
         image: Current image decision and digest observations.
@@ -1032,14 +1046,15 @@ def developer_result(admission: dict, *, actions: list[dict], artifact: dict, im
             evidence; omitted for the legacy checkout-only workflow.
 
     Returns:
-        A mode-tagged developer result with selected/observed component commits.
+        A mode-tagged developer result with selected/observed component commits
+        and the effective selected_components, including dependency groups.
 
     The result intentionally has no release schema. Building it reads deployed
     checkout HEADs when available and does not mutate deployment state.
     """
     roots, profile = _roots(), _developer_components(admission["commits"])
     components = []
-    for name in DEPLOYED_COMPONENTS:
+    for name in profile:
         observed = None
         with contextlib.suppress(Exception):
             observed = _git(["rev-parse", "HEAD"], _destination(roots, profile[name])).stdout.strip()
@@ -1049,6 +1064,7 @@ def developer_result(admission: dict, *, actions: list[dict], artifact: dict, im
         "outcome": outcome, "phase": phase, "components": components,
         "artifact": {"architecture": artifact["architecture"], "requested_sha256": image["supplied_sha256"], "observed_sha256": image["active_sha256"]},
         "image": image,
+        "selected_components": [*profile, *(["opencode-runtime"] if runtime_plan is not None else [])],
         "actions": actions, "failed_step": failed_step, "diagnostic": REDACT.sub(r"\1=<redacted>", diagnostic)[:4096], "log_path": str(log_path),
     }
     if runtime_plan is not None:
@@ -1119,8 +1135,24 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
             for name, component in deployed.items()
         }
         with _lock(roots["xdg_state_home"] / "mkchad" / "deployment.lock"):
+            if "container_tools" in plans and "msk_containers" not in deployed:
+                parent = plans["container_tools"][0].parent
+                if not parent.is_dir() or _git(["rev-parse", "--show-toplevel"], parent, check=False).stdout.strip() != str(parent.resolve()):
+                    raise DeploymentError(
+                        "standalone container_tools requires an installed msk_containers checkout",
+                        category="component-prerequisite",
+                        action="install msk_containers first (it includes container_tools), then retry the standalone tools update",
+                    )
             active_image = _active_image_observation(roots["home"])
             image_info["active_sha256"] = active_image["digest"]
+            if runtime_plan is not None and "msk_containers" not in deployed:
+                launcher = roots["home"] / ".local/bin/nvim_shell"
+                if not launcher.is_file() or not os.access(launcher, os.X_OK) or active_image["state"] != "valid":
+                    raise DeploymentError(
+                        "standalone runtime installation requires installed launchers and an active image",
+                        category="component-prerequisite",
+                        action="install msk_containers with --image first, then retry opencode-runtime",
+                    )
             if image is not None:
                 if active_image["state"] == "unsafe":
                     image_info["decision"] = "blocked-unsafe-active"
@@ -1161,8 +1193,9 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                     )
                 active = payload["status"] != "inactive"
             else:
+                msk_checkout = staged["msk_containers"][1] if "msk_containers" in staged else None
                 partial_paths = sorted(
-                    (path for path in _managed_paths(roots, staged["msk_containers"][1], image) if path.exists() or path.is_symlink()),
+                    (path for path in _managed_paths(roots, msk_checkout, image) if path.exists() or path.is_symlink()),
                     key=str,
                 )
                 if partial_paths:
@@ -1212,6 +1245,8 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                         current = None
             phase = "apply"
             for name in DEPLOYED_COMPONENTS:
+                if name not in deployed:
+                    continue
                 failure_step = f"checkout:{name}"
                 component, (destination, plan) = deployed[name], plans[name]
                 if plan["kind"] == "existing":
@@ -1285,11 +1320,12 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                     failure_step = "caller-image-consumption"
                     _consume_caller_image(image, roots, artifact["sha256"])
             diagnostic = "developer deployment verified" if developer else "deployment verified; configuration is pending"
-            failure_step = "container-tools-install"
-            install_host_tools(staged["container_tools"][1], deployed["container_tools"]["commit"], staging)
+            if "container_tools" in deployed:
+                failure_step = "container-tools-install"
+                install_host_tools(staged["container_tools"][1], deployed["container_tools"]["commit"], staging)
             if runtime_plan is not None:
                 phase = "apply"
-                current = {"component": "msk_containers", "id": "opencode-runtime-install", "phase": "apply", "status": "pending"}
+                current = {"component": "opencode-runtime", "id": "opencode-runtime-install", "phase": "apply", "status": "pending"}
                 actions.append(current)
                 failure_step = "opencode-runtime-install"
                 if runtime_compliant:
@@ -1298,7 +1334,7 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                     runtime_plan.install(roots, _capture)
                     current["status"] = "succeeded"
                 phase = "verify"
-                current = {"component": "msk_containers", "id": "opencode-runtime-verify", "phase": "verify", "status": "pending"}
+                current = {"component": "opencode-runtime", "id": "opencode-runtime-verify", "phase": "verify", "status": "pending"}
                 actions.append(current)
                 failure_step = "opencode-runtime-verify"
                 runtime_plan.verify(roots, _capture)
@@ -1574,12 +1610,13 @@ def execute_deployment(repo: pathlib.Path, image: pathlib.Path, *, release_tag: 
     )
 
 
-def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | None, *, installer: Callable[[pathlib.Path, str, pathlib.Path], None], staging_root: pathlib.Path, log_path: pathlib.Path, result_path: pathlib.Path, run_id: str, replace_partial: bool = False, runtime_plan=None) -> int:
+def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | None, *, installer: Callable[[pathlib.Path, str, pathlib.Path], None], staging_root: pathlib.Path, log_path: pathlib.Path, result_path: pathlib.Path, run_id: str, replace_partial: bool = False, runtime_plan=None, components: tuple[str, ...] = DEPLOYED_COMPONENTS) -> int:
     """Deploy clean local child commits through the regular target procedure.
 
     Args:
-        workspace: Canonical parent workspace with four clean child checkouts.
-        image: Optional caller-owned image; omission preserves active image state.
+        workspace: Canonical parent workspace with clean selected child checkouts.
+        image: Optional caller-owned image for selected msk_containers; omission
+            preserves active image state. Other selections must omit it.
         installer: Callback accepting the invocation-scoped staged
             container-tools checkout, its admitted commit, and its staging
             root. It installs and verifies the selected host tool before the
@@ -1595,6 +1632,11 @@ def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | 
             public sources, prepares packages before mutation, participates in
             the existing inactivity check, then installs/verifies the prefix
             without starting OpenCode or opening session data.
+        components: Checkout groups to install, defaulting to all four. Selecting
+            msk_containers includes container_tools. Unselected checkouts and
+            host tools are neither admitted nor changed. Empty is allowed only
+            with a runtime_plan; runtime-only installs require installed launchers
+            and an active image. Standalone tools require an installed msk checkout.
 
     Returns:
         Zero on verified success, otherwise two after publishing failure state,
@@ -1609,14 +1651,15 @@ def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | 
     """
     if not UUID.fullmatch(run_id):
         raise DeploymentError("invalid developer handoff")
-    admission = admit_developer_workspace(workspace)
+    admission = admit_developer_workspace(workspace, components=components)
+    if not admission["commits"] and runtime_plan is None:
+        raise DeploymentError("developer deployment requires at least one component")
+    if image is not None and "msk_containers" not in admission["commits"]:
+        raise DeploymentError("image installation requires selecting msk_containers")
     architecture = _native_architecture()
     if architecture not in ARCHITECTURES:
         raise DeploymentError("developer deployment has no image for this architecture")
     artifact = {"architecture": architecture, "sha256": None}
-    source = workspace / "msk_containers" / "container_tools"
-    if _developer_child(source, "container-tools source") != admission["commits"]["container_tools"]:
-        raise DeploymentError("developer container-tools source does not match the admitted workspace child")
     deployed = _developer_components(admission["commits"])
     return _execute_components(
         deployed, artifact, image, developer=True, log_path=log_path, result_path=result_path, replace_partial=replace_partial, staging_root=staging_root,

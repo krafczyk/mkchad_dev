@@ -221,11 +221,15 @@ def main(argv: list[str] | None = None) -> int:
     workspace, stages local child commits through the deployer, and atomically
     promotes the direct developer result to the shared latest-result path. A
     nonempty ``CONTAINER_TOOLS_C_COMPILER`` environment value selects the exact
-    absolute compiler used for the required static host-tool build.
+    absolute compiler used when container_tools is selected for a static host-tool build.
     Installed OpenCode packages are preserved by default, without reading runtime
     selection or inspecting its source prerequisites. Explicit ``--install-runtime``
-    requires ``deploy/opencode-runtime.json`` and installs its selected native
-    packages through nvim_shell; it never starts/migrates OpenCode.
+    or selecting ``opencode-runtime`` requires ``deploy/opencode-runtime.json``
+    and installs its selected native packages through nvim_shell; it never
+    starts/migrates OpenCode. ``--install-component`` accepts comma-separated
+    group names and replaces the default four checkout groups. Only selected
+    sources are admitted. msk_containers includes its container_tools dependency.
+    ``--image`` is required only when msk_containers is selected.
 
     Args:
         argv: Optional CLI arguments; process arguments are used when omitted.
@@ -238,13 +242,30 @@ def main(argv: list[str] | None = None) -> int:
         installs host tools, and publishes deployment logs and a terminal result.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
-    parser.add_argument("--image", type=pathlib.Path, required=True)
+    parser.add_argument("--image", type=pathlib.Path, help="container image; required when installing msk_containers")
     parser.add_argument("--replace-partial", action="store_true")
+    parser.add_argument(
+        "--install-component", action="append", metavar="NAMES",
+        help="install only these comma-separated groups (repeatable): " + ", ".join((*deploy.DEPLOYED_COMPONENTS, "opencode-runtime")),
+    )
     parser.add_argument(
         "--install-runtime", action="store_true",
         help="install the native packages selected in deploy/opencode-runtime.json; default: preserve installed packages",
     )
     args = parser.parse_args(argv)
+    selected = set(deploy.DEPLOYED_COMPONENTS) if args.install_component is None else {
+        name.strip() for value in args.install_component for name in value.split(",")
+    }
+    if "" in selected or selected - {*deploy.DEPLOYED_COMPONENTS, "opencode-runtime"}:
+        parser.error("--install-component requires nonempty names from: " + ", ".join((*deploy.DEPLOYED_COMPONENTS, "opencode-runtime")))
+    if args.install_runtime:
+        selected.add("opencode-runtime")
+    if "msk_containers" in selected:
+        selected.add("container_tools")
+        if args.image is None:
+            parser.error("--image is required when installing msk_containers")
+    elif args.image is not None:
+        parser.error("--image requires selecting msk_containers")
     retained_log = None
     try:
         state_root = release._state_root()
@@ -264,25 +285,27 @@ def main(argv: list[str] | None = None) -> int:
                         _reclaim_stale_build_runs()
                         temporary = pathlib.Path(tempfile.mkdtemp(prefix=f"run-{run_id}-", dir=BUILD_ROOT))
                         try:
-                            runtime = opencode_runtime.select(workspace, deploy._developer_child) if args.install_runtime else None
-                            if args.install_runtime and runtime is None:
+                            runtime = opencode_runtime.select(workspace, deploy._developer_child) if "opencode-runtime" in selected else None
+                            if "opencode-runtime" in selected and runtime is None:
                                 raise deploy.DeploymentError(
                                     "requested runtime installation has no selection",
                                     category="runtime-selection",
-                                    action="provide deploy/opencode-runtime.json or omit --install-runtime to preserve installed packages",
+                                    action="provide deploy/opencode-runtime.json or omit the opencode-runtime selection/--install-runtime to preserve installed packages",
                                 )
-                            if not args.install_runtime:
-                                print("OpenCode runtime: preserving installed packages (use --install-runtime to install the declared selection)")
+                            print("Installing components: " + ", ".join(name for name in (*deploy.DEPLOYED_COMPONENTS, "opencode-runtime") if name in selected))
+                            if "opencode-runtime" not in selected:
+                                print("OpenCode runtime: preserving installed packages (select opencode-runtime or use --install-runtime to install the declared selection)")
                             runtime_arguments = {"runtime_plan": runtime} if runtime is not None else {}
                             status = deploy.execute_developer_deployment(
                                 workspace,
-                                args.image.absolute(),
+                                args.image.absolute() if args.image is not None else None,
                                 installer=lambda staged_source, source_commit, _staging: _install_host_tools(staged_source, source_commit, temporary, log),
                                 staging_root=temporary,
                                 log_path=log_path,
                                 result_path=result_path,
                                 run_id=run_id,
                                 replace_partial=args.replace_partial,
+                                components=tuple(name for name in deploy.DEPLOYED_COMPONENTS if name in selected),
                                 **runtime_arguments,
                             )
                             document, issue = _load_result(result_path, run_id, log_path, status)

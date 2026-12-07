@@ -3,9 +3,9 @@
 The parent repository and configuration source both use `mkchad-v1-2`.
 No release tag or `mkchad-release` invocation is needed. By default this workflow
 installs the selected checkouts, image and host tools while preserving installed
-OpenCode runtime packages. Native npm package installation requires explicit
-`--install-runtime`. Source configuration application and service activation
-remain the operator's responsibility.
+OpenCode runtime packages. Native npm package installation requires selecting
+`opencode-runtime` or using `--install-runtime`. Source configuration application
+and service activation remain the operator's responsibility.
 Use Python 3.11 or newer, consistent with the installed database utility.
 
 ## Prepare a clean checkout
@@ -21,15 +21,17 @@ git submodule update --init --recursive
 The developer command accepts clean committed child HEADs, including detached
 submodule HEADs. It does not require a release tag or published local child
 commits. By default it does not read `deploy/opencode-runtime.json` or require
-OpenCode source to match that file's artifact selection. With `--install-runtime`
-it also records `opencode` source identity and snapshots the needed
-`opencode-project-reload` and `config_files` public inputs. Only that explicit
+OpenCode source to match that file's artifact selection. With `opencode-runtime`
+selected (or `--install-runtime`), it also records `opencode` source identity and
+snapshots the needed `opencode-project-reload` and `config_files` public inputs.
+Only that explicit
 package-install mode requires their selected artifacts to correspond to those
 source revisions; update the matching artifact selection before using it.
 
-If the current workspace contains unrelated child work, use a fresh clone rather
-than copying that dirty tree or resetting it. A recursive clone of this parent
-branch obtains the recorded v2 database-tool revision independently of any
+Unselected children may be dirty or uninitialized. If a selected child contains
+unrelated work, use a fresh clone rather than copying that dirty tree or resetting
+it. A recursive clone of this parent branch obtains the recorded v2 database-tool
+revision independently of any
 concurrent v1 checkout:
 
 ```sh
@@ -80,6 +82,47 @@ The default command stages selected clean local checkouts and installs/verifies
 component checkouts, the image when needed and host tools. It preserves installed
 OpenCode, controls and usage packages, even when the runtime selection file is
 stale or malformed. It does not build or install the local OpenCode source.
+
+### Select particular components
+
+Use `--install-component NAME[,NAME...]` to replace the default selection with
+only the named install groups. Names are case-sensitive; spaces around names
+are ignored. The option can be repeated, and duplicate names are installed once.
+Unknown names and empty entries are rejected before deployment starts.
+
+| Name | Installed scope |
+| --- | --- |
+| `mkchad` | MkChad configuration checkout; preserves server settings and lazy-lock files. |
+| `msk_containers` | Container checkout, host launchers and supplied image; also selects its required `container_tools`. Requires `--image`. |
+| `container_tools` | Nested tools checkout and compiled host executable. Standalone updates require an already-installed `msk_containers` checkout. |
+| `opencode-db` | Database-tool checkout and host launcher; does not open session databases. |
+| `opencode-runtime` | The existing OpenCode, project-reload and usage package group from `deploy/opencode-runtime.json`. Standalone installation requires installed launchers and an active image. |
+
+For example, update only MkChad and the database utility, without an image or
+runtime package update:
+
+```sh
+./deploy/mkchad_develop.py --install-component mkchad,opencode-db
+```
+
+Or update only the runtime package group on an existing installation:
+
+```sh
+MKCHAD_GPU=none ./deploy/mkchad_develop.py --install-component opencode-runtime
+```
+
+Unselected checkouts and host tools are not validated or installed; unrelated
+local work in those components is left untouched. Lifecycle and deployment locks
+still apply, and selected changes require an inactive managed service. The result
+lists effective `selected_components`, including automatic dependencies.
+`--image` is accepted only with `msk_containers`; omit it for other selections.
+Configuration-owned components such as `opencode.nvim` and `compound-engineering`
+are not install groups here and continue to use their own installation procedure.
+
+Without `--install-component`, the default remains all four checkout groups
+(`msk_containers`, `container_tools`, `mkchad`, `opencode-db`), with `--image`
+required and runtime packages preserved. `--install-runtime` adds
+`opencode-runtime` to either that default or an explicit selection.
 
 ### Explicitly install selected runtime packages
 

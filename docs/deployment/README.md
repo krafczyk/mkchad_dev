@@ -3,9 +3,11 @@
 For local development installations, use `./deploy/mkchad_develop.py --image PATH`
 from the parent checkout. The [v2 developer workflow](opencode-v2-developer.md)
 uses `mkchad-v1-2` and clean recorded component commits; no release tag is needed.
-Installed OpenCode runtime packages are preserved by default. Add
-`--install-runtime` only to install the artifacts declared in
-`deploy/opencode-runtime.json`.
+Use `--install-component mkchad,opencode-db` to install only named groups; an
+image is required only when selecting `msk_containers` (which includes
+`container_tools`). Installed OpenCode runtime packages are preserved unless
+`opencode-runtime` is selected or `--install-runtime` is supplied. Both runtime
+options use the artifacts declared in `deploy/opencode-runtime.json`.
 
 `mkchad-release` is the separate tagged-release deployment command. It supports one trusted
 operator on a trusted host. Provision the release-owned launcher at
@@ -71,22 +73,28 @@ top level:
 
 ```bash
 ./deploy/mkchad_develop.py --image PATH [--replace-partial]
+./deploy/mkchad_develop.py --install-component mkchad,opencode-db [--replace-partial]
 ```
 
 It is a developer workflow, not a release. The source authority is the exact
-clean committed `HEAD` of the checked-out `msk_containers`, its nested
-`container_tools`, `mkchad`, and `opencode-db` repositories. The parent
+clean committed `HEAD` of the selected checkouts: `msk_containers`, its nested
+`container_tools`, `mkchad`, and `opencode-db` by default. `--install-component`
+replaces that default with its comma-separated named groups; it is repeatable,
+ignores surrounding spaces and installs duplicates once. Selecting
+`msk_containers` also selects its `container_tools` dependency. `opencode-runtime`
+selects the existing three-package runtime group, not a source checkout.
+Unknown or empty names are rejected. The parent
 repository may be dirty. Child origins may be forked or missing, and unpublished
 local commits work without network access. The admitted nested
 `msk_containers/container_tools` checkout is the only developer host-package
-source and must match the admitted nested gitlink. Any dirty, staged, untracked,
-unmerged, renamed, or type-changing child bytes are rejected before target
-mutation.
+source. Any dirty, staged, untracked, unmerged, renamed, or type-changing bytes
+in selected children are rejected before target mutation. Unselected sources
+may be dirty or uninitialized and are not admitted; their targets remain untouched.
 
 The command stages all admitted exact commits below its invocation-private
 `run-*` directory in `/tmp/mkchad-v1/container-tools-runtime-boundary`, then
-builds and installs the static executable from that staged source with normal
-CMake commands while holding both the shared invocation lock and a fixed
+builds and installs the static executable only when `container_tools` is selected,
+using normal CMake commands while holding both the shared invocation lock and a fixed
 build-root-global nonblocking lock. The latter spans stale-run reclamation,
 staging, building, deployment, and result publication, so commands using
 different XDG state roots cannot reclaim each other's active build directories.
@@ -125,7 +133,7 @@ and Git/runtime command output is captured concurrently, decoded as UTF-8 with
 replacement, and limited to 1 MiB per channel; output beyond that limit fails
 the run with a controlled diagnostic.
 
-The command stages those four local commits and then follows the regular
+The command stages selected local commits and then follows the regular
 deployment procedure. Destinations still require their canonical origins and
 are protected when dirty. Checkouts converge exactly to the selected commits;
 host-tool actions, lifecycle inactivity for required mutation, partial-target
@@ -135,7 +143,10 @@ Repair the reported issue and rerun the same command; `--replace-partial`
 asserts inactivity only when replacing a target that has managed paths but no
 lifecycle launcher.
 
-`--image` is required. When its digest matches the valid active image, every
+`--image` is required only when `msk_containers` is selected and is rejected for
+selections without that group. Standalone `container_tools` updates require an
+installed `msk_containers` checkout so they do not create a partial parent tree.
+When a supplied image's digest matches the valid active image, every
 image action is skipped and the existing image topology is unchanged. When the
 active image is different or absent, the supplied image receives intrinsic
 validation and the regular installer path. An unsafe active selector blocks
@@ -145,13 +156,15 @@ SIF is always preserved, including after a changed-image installation or
 failure.
 
 Developer runs atomically publish a mode-tagged result at the shared
-`latest-result.json` path with local workspace, selected-commit, action, image,
+`latest-result.json` path with local workspace, effective `selected_components`
+(including dependencies), selected-commit, action, image,
 failure, and log evidence. That result is diagnostic evidence, not release
 authority. The release manifest, release CLI and launcher handoff, and
 schema-2 release result remain unchanged.
 
-When the workspace declares `deploy/opencode-runtime.json`, developer deployment
-also records clean local `opencode` source identity and snapshots the needed
+Only when `opencode-runtime` is selected (or `--install-runtime` is supplied),
+developer deployment requires `deploy/opencode-runtime.json`, records clean local
+`opencode` source identity and snapshots the needed
 `opencode-project-reload` and `config_files` inputs. The selected OpenCode/controls release artifacts must
 match those source commits. Missing/outdated native packages participate in the
 same inactivity interlock as checkout/tool changes. Before target mutation it
@@ -161,7 +174,11 @@ host tools/image setup it installs the packages through the ordinary
 skips download/install on repeat runs. Runtime package/source evidence is added
 to the developer result. No server starts and no session database is opened.
 
-Workspaces without the declaration keep the legacy checkout-only behavior. Host
+Unselected runtime packages are preserved without reading the selection file.
+An explicit runtime selection without that file is an error. A runtime-only
+update requires already-installed launchers and a valid active image, but no
+`--image` argument. `--install-runtime` adds the runtime group to the default or
+explicit checkout selection. Host
 configuration application remains independent. Production database migration is
 an explicit subsequent operation on separately authorized data, not an installer
 side effect.

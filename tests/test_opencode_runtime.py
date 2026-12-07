@@ -5,6 +5,7 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import unittest
 from unittest import mock
@@ -70,7 +71,7 @@ class NativeRuntimeTests(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(value)
 
-    def _deploy(self, *, active=False, fail_install=False, fail_probe=False, public=False, install_runtime=False):
+    def _deploy(self, *, active=False, fail_install=False, fail_probe=False, public=False, install_runtime=False, components=None):
         f = self.fixture
         image = f.root / 'image.sif'
         image.write_bytes(b'image')
@@ -83,7 +84,7 @@ class NativeRuntimeTests(unittest.TestCase):
         real_capture = f.deploy._capture
         def capture(command, **kwargs):
             if pathlib.Path(command[0]).name == 'mkchad-opencode-server' and command[-2:] == ['status', '--json']:
-                return subprocess.CompletedProcess(command, 0, json.dumps({'schema': 1, 'ok': True, 'command': 'status', 'status': 'healthy'}), '')
+                return subprocess.CompletedProcess(command, 0, json.dumps({'schema': 1, 'ok': True, 'command': 'status', 'status': 'healthy' if active else 'inactive'}), '')
             if pathlib.Path(command[0]).name != 'nvim_shell':
                 return real_capture(command, **kwargs)
             if 'exec npm install' not in command[2]:
@@ -98,7 +99,11 @@ class NativeRuntimeTests(unittest.TestCase):
         with mock.patch.dict(os.environ, self.environment, clear=False), mock.patch.object(f.deploy, '_runtime_image'), mock.patch.object(f.deploy, '_run_action'), mock.patch.object(f.deploy, '_host_tool_mismatches', return_value={'msk_containers': None, 'opencode-db': None}), mock.patch.object(f.deploy, '_active_image_digest', return_value=hashlib.sha256(b'image').hexdigest()), mock.patch.object(f.deploy, '_capture', side_effect=capture), mock.patch.object(self.module.urllib.request, 'urlopen', side_effect=self._http):
             if public:
                 self.result_path = f.root / 'state/mkchad/deploy/latest-result.json'
-                arguments = ['--image', str(image)] + (['--install-runtime'] if install_runtime else [])
+                arguments = ['--image', str(image)] if components is None or 'msk_containers' in components else []
+                if components is not None:
+                    arguments.extend(['--install-component', ','.join(components)])
+                if install_runtime:
+                    arguments.append('--install-runtime')
                 with mock.patch.object(self.command.pathlib.Path, 'cwd', return_value=f.workspace), mock.patch.object(self.command, 'BUILD_ROOT', f.root / 'build-root'), mock.patch.object(self.command, '_install_host_tools'), mock.patch.object(self.command.deploy, 'execute_developer_deployment', side_effect=f.deploy.execute_developer_deployment):
                     return self.command.main(arguments)
             return f.deploy.execute_developer_deployment(f.workspace, image, runtime_plan=self.plan,
@@ -146,6 +151,62 @@ class NativeRuntimeTests(unittest.TestCase):
         self.assertFalse((self.fixture.root / 'config/mkchad').exists())
         self.assertFalse(hasattr(self, 'install_command'))
 
+    def _runtime_prerequisites(self):
+        """Provide already-installed launchers/image without any deployable checkouts."""
+        for name, body in {
+            'nvim_shell': '#!/bin/sh\nexit 0\n',
+            'mkchad-opencode-server': '#!/bin/sh\nprintf \'%s\\n\' \'{"schema":1,"ok":true,"command":"status","status":"inactive"}\'\n',
+        }.items():
+            path = self.home / '.local/bin' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body)
+            path.chmod(0o755)
+        directory = self.home / 'containers'
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'installed.sif').write_bytes(b'installed image')
+        (directory / 'neovim.sif').symlink_to('installed.sif')
+
+    def test_runtime_group_only_does_not_deploy_checkouts_or_require_their_sources(self):
+        """Select the existing three-package group without replacing launchers/image."""
+        self._runtime_prerequisites()
+        for path in (self.fixture.msk, self.fixture.mkchad, self.fixture.database):
+            shutil.rmtree(path)
+        before = (self.home / 'containers/installed.sif').read_bytes()
+        self.assertEqual(self._deploy(public=True, components=['opencode-runtime']), 0)
+        result = json.loads(self.result_path.read_text())
+        self.assertEqual(result['selected_components'], ['opencode-runtime'])
+        self.assertEqual(result['components'], [])
+        self.assertEqual(result['runtime']['state'], 'verified')
+        self.assertTrue(all(item['component'] == 'opencode-runtime' for item in result['actions']))
+        self.assertEqual(len(self.install_command[4:]), 3)
+        self.assertFalse((self.fixture.root / 'data/mkchad/components').exists())
+        self.assertFalse((self.fixture.root / 'config/mkchad').exists())
+        self.assertEqual((self.home / 'containers/installed.sif').read_bytes(), before)
+
+    def test_standalone_runtime_group_requires_installed_launcher_and_image(self):
+        """Report dependency guidance before downloading packages or mutating targets."""
+        with mock.patch.object(self.module.RuntimePlan, 'prepare', side_effect=AssertionError('download')):
+            self.assertEqual(self._deploy(public=True, components=['opencode-runtime']), 2)
+        self.assertIn('component-prerequisite', json.loads(self.result_path.read_text())['diagnostic'])
+        self.assertFalse(hasattr(self, 'install_command'))
+
+    def test_legacy_runtime_flag_adds_the_group_to_an_explicit_checkout_selection(self):
+        """Keep the opt-in flag additive without restoring unselected default groups."""
+        self._runtime_prerequisites()
+        self.assertEqual(self._deploy(public=True, components=['mkchad'], install_runtime=True), 0)
+        result = json.loads(self.result_path.read_text())
+        self.assertEqual(result['selected_components'], ['mkchad', 'opencode-runtime'])
+        self.assertEqual([item['name'] for item in result['components']], ['mkchad'])
+        self.assertEqual(result['runtime']['state'], 'verified')
+        self.assertFalse((self.fixture.root / 'data/mkchad/components/msk_containers').exists())
+
+    def test_runtime_group_only_still_requires_inactive_service_for_package_changes(self):
+        """The selector must retain the ordinary runtime lifecycle gate."""
+        self._runtime_prerequisites()
+        self.assertEqual(self._deploy(public=True, components=['opencode-runtime'], active=True), 2)
+        self.assertIn('lifecycle-status', json.loads(self.result_path.read_text())['diagnostic'])
+        self.assertFalse(hasattr(self, 'install_command'))
+
     def test_snapshots_and_installs_selected_packages_without_starting_server(self):
         """Native packages join the ordinary isolated developer target procedure."""
         self.assertEqual(self._deploy(), 0)
@@ -170,7 +231,7 @@ class NativeRuntimeTests(unittest.TestCase):
         self.assertEqual(self._deploy(fail_install=True), 2)
         result = json.loads(self.result_path.read_text())
         self.assertEqual(result['outcome'], 'failed')
-        self.assertEqual(result['failed_step'], 'msk_containers:opencode-runtime-install')
+        self.assertEqual(result['failed_step'], 'opencode-runtime:opencode-runtime-install')
         self.assertEqual(result['runtime']['state'], 'failed')
         self.assertTrue((self.fixture.root / 'config/mkchad/init.lua').exists())
 
@@ -243,7 +304,7 @@ class NativeRuntimeTests(unittest.TestCase):
         self._install_fixture()
         self.assertEqual(self._deploy(fail_probe=True), 2)
         result = json.loads(self.result_path.read_text())
-        self.assertEqual(result['failed_step'], 'msk_containers:opencode-runtime-verify')
+        self.assertEqual(result['failed_step'], 'opencode-runtime:opencode-runtime-verify')
         self.assertEqual(result['runtime']['state'], 'failed')
         self.assertFalse(hasattr(self, 'install_command'))
 
