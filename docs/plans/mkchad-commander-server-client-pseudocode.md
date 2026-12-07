@@ -439,7 +439,26 @@ open_shell(target, terminal):
     return the exit status or disconnect reason; release this Connection's claims
 ```
 
-Both actions use SSH directly and work without tmux. Detection/deployment of missing servers and clipboard integration remain later roadmap work.
+Both actions use SSH directly and work without tmux. Clipboard integration remains later roadmap work.
+
+### C4. Add or shut down one node
+
+```text
+node_add(explicit SSH destination, optional alias):
+    establish or reuse one authenticated session to that destination; OpenSSH handles MFA
+    verify the expected Commander release; if absent, install the matching artifact privately
+    reuse or start one same-account server at its node-local endpoint
+    learn its identity over that SSH session; verify it again through the private control forward
+    register the edge, retain the contact, and report ready; otherwise report the last known phase
+
+node_shutdown(target alias or exact key):
+    resolve one live target and generation; send one shutdown request on its existing protected path
+    each relay resolves only its own verified next hop; no new login and no originating-client credential
+    target accepts only its own current generation, acknowledges stopping, drains its work and exits
+    refresh the graph: report target visibility separately from confirmed process exit
+```
+
+Adding is operator-initiated and direct. Shutdown terminates the Commander server, not the host, tmux, or a borrowed SSH transport. See U9–U10 of the [implementation plan](2026-12-06-001-feat-commander-mesh-implementation-plan.md) for failure and retry behavior.
 
 ## Walkthrough for review: two laptops, one Delta login
 
