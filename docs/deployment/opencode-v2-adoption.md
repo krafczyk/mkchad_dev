@@ -8,8 +8,10 @@ identities in [qualification](opencode-v2-qualification.md).
 
 For the normal local installation path, use the
 [developer workflow](opencode-v2-developer.md). It requires no release tag and
-installs native runtime packages as part of `mkchad_develop.py`. The tagged
-release path below remains an optional alternative with its separate handoff.
+installs selected native runtime packages only with
+`mkchad_develop.py --install-runtime --image PATH`; the default preserves them.
+The tagged release path below remains an optional alternative with its separate
+handoff.
 
 ## 1. Retain the coherent original
 

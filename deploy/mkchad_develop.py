@@ -222,8 +222,10 @@ def main(argv: list[str] | None = None) -> int:
     promotes the direct developer result to the shared latest-result path. A
     nonempty ``CONTAINER_TOOLS_C_COMPILER`` environment value selects the exact
     absolute compiler used for the required static host-tool build.
-    A workspace ``deploy/opencode-runtime.json`` additionally selects the native
-    packages installed through nvim_shell; it never starts/migrates OpenCode.
+    Installed OpenCode packages are preserved by default, without reading runtime
+    selection or inspecting its source prerequisites. Explicit ``--install-runtime``
+    requires ``deploy/opencode-runtime.json`` and installs its selected native
+    packages through nvim_shell; it never starts/migrates OpenCode.
 
     Args:
         argv: Optional CLI arguments; process arguments are used when omitted.
@@ -238,6 +240,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument("--image", type=pathlib.Path, required=True)
     parser.add_argument("--replace-partial", action="store_true")
+    parser.add_argument(
+        "--install-runtime", action="store_true",
+        help="install the native packages selected in deploy/opencode-runtime.json; default: preserve installed packages",
+    )
     args = parser.parse_args(argv)
     retained_log = None
     try:
@@ -258,7 +264,15 @@ def main(argv: list[str] | None = None) -> int:
                         _reclaim_stale_build_runs()
                         temporary = pathlib.Path(tempfile.mkdtemp(prefix=f"run-{run_id}-", dir=BUILD_ROOT))
                         try:
-                            runtime = opencode_runtime.select(workspace, deploy._developer_child)
+                            runtime = opencode_runtime.select(workspace, deploy._developer_child) if args.install_runtime else None
+                            if args.install_runtime and runtime is None:
+                                raise deploy.DeploymentError(
+                                    "requested runtime installation has no selection",
+                                    category="runtime-selection",
+                                    action="provide deploy/opencode-runtime.json or omit --install-runtime to preserve installed packages",
+                                )
+                            if not args.install_runtime:
+                                print("OpenCode runtime: preserving installed packages (use --install-runtime to install the declared selection)")
                             runtime_arguments = {"runtime_plan": runtime} if runtime is not None else {}
                             status = deploy.execute_developer_deployment(
                                 workspace,

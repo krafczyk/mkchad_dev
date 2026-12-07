@@ -70,7 +70,7 @@ class NativeRuntimeTests(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(value)
 
-    def _deploy(self, *, active=False, fail_install=False, fail_probe=False):
+    def _deploy(self, *, active=False, fail_install=False, fail_probe=False, public=False, install_runtime=False):
         f = self.fixture
         image = f.root / 'image.sif'
         image.write_bytes(b'image')
@@ -96,9 +96,55 @@ class NativeRuntimeTests(unittest.TestCase):
 
         self.result_path = f.root / 'runtime-result.json'
         with mock.patch.dict(os.environ, self.environment, clear=False), mock.patch.object(f.deploy, '_runtime_image'), mock.patch.object(f.deploy, '_run_action'), mock.patch.object(f.deploy, '_host_tool_mismatches', return_value={'msk_containers': None, 'opencode-db': None}), mock.patch.object(f.deploy, '_active_image_digest', return_value=hashlib.sha256(b'image').hexdigest()), mock.patch.object(f.deploy, '_capture', side_effect=capture), mock.patch.object(self.module.urllib.request, 'urlopen', side_effect=self._http):
+            if public:
+                self.result_path = f.root / 'state/mkchad/deploy/latest-result.json'
+                arguments = ['--image', str(image)] + (['--install-runtime'] if install_runtime else [])
+                with mock.patch.object(self.command.pathlib.Path, 'cwd', return_value=f.workspace), mock.patch.object(self.command, 'BUILD_ROOT', f.root / 'build-root'), mock.patch.object(self.command, '_install_host_tools'), mock.patch.object(self.command.deploy, 'execute_developer_deployment', side_effect=f.deploy.execute_developer_deployment):
+                    return self.command.main(arguments)
             return f.deploy.execute_developer_deployment(f.workspace, image, runtime_plan=self.plan,
                 log_path=f.root / 'runtime.log', result_path=self.result_path,
                 run_id='123e4567-e89b-12d3-a456-426614174000', **f._package_kwargs())
+
+    def test_public_default_preserves_newer_packages_despite_stale_artifact_selection(self):
+        """An unrelated source/artifact mismatch must not downgrade a development runtime."""
+        self._install_fixture()
+        modules = self.plan.prefix({'home': self.home}) / 'lib/node_modules'
+        manifest = modules / 'opencode-ai/package.json'
+        manifest.write_text('{"version":"2.0.26-mkchad.3"}')
+        before = {path.relative_to(modules): path.read_bytes() for path in modules.rglob('*') if path.is_file()}
+        self.selection['opencode']['source_commit'] = '0' * 40
+        self.selection_file.write_text(json.dumps(self.selection))
+        with mock.patch.object(self.module, 'select', side_effect=AssertionError('default read runtime selection')):
+            self.assertEqual(self._deploy(public=True), 0)
+        result = json.loads(self.result_path.read_text())
+        self.assertEqual(result['outcome'], 'succeeded')
+        self.assertNotIn('runtime', result)
+        self.assertFalse(hasattr(self, 'install_command'))
+        self.assertFalse(hasattr(self, 'probe_command'))
+        self.assertEqual(before, {path.relative_to(modules): path.read_bytes() for path in modules.rglob('*') if path.is_file()})
+
+    def test_public_default_ignores_malformed_runtime_selection(self):
+        """Package configuration is outside the default checkout/image deployment."""
+        self.selection_file.write_text('{')
+        self.assertEqual(self._deploy(public=True), 0)
+        self.assertFalse(hasattr(self, 'install_command'))
+
+    def test_public_explicit_option_installs_selected_packages(self):
+        """The public opt-in reaches the real package stage and result evidence."""
+        self.assertEqual(self._deploy(public=True, install_runtime=True), 0)
+        result = json.loads(self.result_path.read_text())
+        self.assertEqual(result['runtime']['state'], 'verified')
+        self.assertEqual(len(self.install_command[4:]), 3)
+
+    def test_public_explicit_option_requires_a_selection(self):
+        """Never silently omit requested runtime installation when no selection exists."""
+        self.selection_file.unlink()
+        self.assertEqual(self._deploy(public=True, install_runtime=True), 2)
+        result = json.loads(self.result_path.read_text())
+        self.assertIn('runtime-selection', result['diagnostic'])
+        self.assertIn('deploy/opencode-runtime.json', result['diagnostic'])
+        self.assertFalse((self.fixture.root / 'config/mkchad').exists())
+        self.assertFalse(hasattr(self, 'install_command'))
 
     def test_snapshots_and_installs_selected_packages_without_starting_server(self):
         """Native packages join the ordinary isolated developer target procedure."""

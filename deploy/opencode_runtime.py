@@ -1,6 +1,7 @@
 """Prepare and install the developer-selected native v2 prefix, without startup.
 
-The optional workspace selection file enables this step. Clean committed local
+The developer command opts into this step with --install-runtime and requires a
+workspace selection file. Clean committed local
 OpenCode identity is recorded; controls/configuration inputs are snapshotted before mutation.
 Public release archives are staged and digest-checked; controls reuse their
 committed built artifact. Installation invokes ordinary Node/npm in the selected

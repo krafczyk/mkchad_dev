@@ -1,9 +1,11 @@
 # Install v2 through the developer workflow
 
 The parent repository and configuration source both use `mkchad-v1-2`.
-No release tag or `mkchad-release` invocation is needed. This workflow installs
-the selected checkouts, host tools and native npm packages, then leaves source
-configuration application and service activation to the operator.
+No release tag or `mkchad-release` invocation is needed. By default this workflow
+installs the selected checkouts, image and host tools while preserving installed
+OpenCode runtime packages. Native npm package installation requires explicit
+`--install-runtime`. Source configuration application and service activation
+remain the operator's responsibility.
 Use Python 3.11 or newer, consistent with the installed database utility.
 
 ## Prepare a clean checkout
@@ -18,10 +20,12 @@ git submodule update --init --recursive
 
 The developer command accepts clean committed child HEADs, including detached
 submodule HEADs. It does not require a release tag or published local child
-commits. For v2 it also records `opencode` source identity and snapshots the
-needed `opencode-project-reload` and `config_files` public inputs. Their selected artifacts must correspond
-to those source revisions; changing OpenCode source requires updating the
-matching artifact selection in `deploy/opencode-runtime.json`.
+commits. By default it does not read `deploy/opencode-runtime.json` or require
+OpenCode source to match that file's artifact selection. With `--install-runtime`
+it also records `opencode` source identity and snapshots the needed
+`opencode-project-reload` and `config_files` public inputs. Only that explicit
+package-install mode requires their selected artifacts to correspond to those
+source revisions; update the matching artifact selection before using it.
 
 If the current workspace contains unrelated child work, use a fresh clone rather
 than copying that dirty tree or resetting it. A recursive clone of this parent
@@ -63,9 +67,7 @@ its working copy so newer sessions/messages are not left behind.
 
 ## Install the developer components
 
-Retain the current writable npm prefix/configuration/data for rollback and stop
-the production generation before changing its packages. From the clean parent
-checkout on the host, using the tested CPU profile:
+From the clean parent checkout on the host, using the tested CPU profile:
 
 ```sh
 MKCHAD_GPU=none ./deploy/mkchad_develop.py \
@@ -74,7 +76,27 @@ MKCHAD_GPU=none ./deploy/mkchad_develop.py \
 
 Use the actual tested SIF. An identical active image is reused without image
 mutation. Ordinary dirty-work, lifecycle and build locks remain in effect.
-The command:
+The default command stages selected clean local checkouts and installs/verifies
+component checkouts, the image when needed and host tools. It preserves installed
+OpenCode, controls and usage packages, even when the runtime selection file is
+stale or malformed. It does not build or install the local OpenCode source.
+
+### Explicitly install selected runtime packages
+
+For a first runtime installation or an intentional package update, retain the
+current writable npm prefix/configuration/data for rollback and stop the
+production generation before changing its packages. Then add the explicit flag:
+
+```sh
+MKCHAD_GPU=none ./deploy/mkchad_develop.py \
+  --image "$(realpath "$HOME/containers/neovim.sif")" --install-runtime
+```
+
+This mode requires `deploy/opencode-runtime.json` and uses exactly its selected
+artifacts, not an inferred version from the checkout or installed binary. The
+checked-in selection may be older than your installed runtime; review it before
+opting in to avoid a downgrade. Source/artifact correspondence and integrity
+checks remain enforced. With the flag, the command:
 
 1. Stages selected clean local checkouts and public runtime sources.
 2. Prepares digest-checked OpenCode/usage archives and the controls tarball.
@@ -85,8 +107,8 @@ The command:
    developer result. A compliant prefix skips package download/installation.
 
 Network access is needed for public package preparation and npm dependencies on
-the first update. No server is started, no prompt is submitted and no migration
-is performed. Failures retain the existing developer log/result and earlier
+the first package update. Neither mode starts a server, submits a prompt or
+performs migration. Failures retain the existing developer log/result and earlier
 successful work; repair the reported step and rerun. There is no deployment
 `--dry-run` flag: an isolated target rehearsal is distinct from installation.
 

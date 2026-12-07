@@ -2,8 +2,10 @@
 
 For local development installations, use `./deploy/mkchad_develop.py --image PATH`
 from the parent checkout. The [v2 developer workflow](opencode-v2-developer.md)
-uses `mkchad-v1-2`, clean recorded component commits and the tested native npm
-packages; no release tag is needed.
+uses `mkchad-v1-2` and clean recorded component commits; no release tag is needed.
+Installed OpenCode runtime packages are preserved by default. Add
+`--install-runtime` only to install the artifacts declared in
+`deploy/opencode-runtime.json`.
 
 `mkchad-release` is the separate tagged-release deployment command. It supports one trusted
 operator on a trusted host. Provision the release-owned launcher at
