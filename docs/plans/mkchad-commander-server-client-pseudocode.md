@@ -446,7 +446,9 @@ Both actions use SSH directly and work without tmux. Clipboard integration remai
 ```text
 node_install(explicit SSH destination):
     let OpenSSH authenticate once; publish or verify the calling package in the account's release store
-    create the shell link if absent; advance a managed link only for a newer package version
+    stage the complete Commander package: launcher, manifest, native x86-64 and ARM64 images
+    verify the payloads; atomically expose one managed launcher, advancing only for a newer package version
+    on invocation select the native image for the current machine and exec it with the original argv
     close the connection and report the install result; no activation or enrollment
 
 node_add(explicit SSH destination, optional alias):
@@ -464,6 +466,10 @@ node_shutdown(target alias or exact key):
 ```
 
 Adding is operator-initiated and direct. Shutdown terminates the Commander server, not the host, tmux, or a borrowed SSH transport. See U9–U10 of the [implementation plan](2026-12-06-001-feat-commander-mesh-implementation-plan.md) for failure and retry behavior.
+
+### C5. Use a named entry from a workstation
+
+An entry is the server where client discovery begins. A client on Mahler may use Schumann as its entry without running a mesh server on Mahler. An explicit attended connect learns the selected server's endpoint on that SSH connection, opens a private control forward, verifies the server and records its name. Save a default only when requested. Subsequent CLI processes resolve that name and revalidate the live connection; if offline, show the named reconnect action. Discovery, status and shutdown never open a new login or silently switch entries. Disconnect releases the workstation's entry connection, not the server or its downstream links. See U11–U12 of the [implementation plan](2026-12-06-001-feat-commander-mesh-implementation-plan.md) for distribution, ownership and acceptance tests.
 
 ## Walkthrough for review: two laptops, one Delta login
 
