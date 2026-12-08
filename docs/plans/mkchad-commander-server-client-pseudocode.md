@@ -471,6 +471,12 @@ Adding is operator-initiated and direct. Shutdown terminates the Commander serve
 
 An entry is the server where client discovery begins. A client on Mahler may use Schumann as its entry without running a mesh server on Mahler. An explicit attended connect learns the selected server's endpoint on that SSH connection, opens a private control forward, verifies the server and records its name. Save a default only when requested. Subsequent CLI processes resolve that name and revalidate the live connection; if offline, show the named reconnect action. Discovery, status and shutdown never open a new login or silently switch entries. Disconnect releases the workstation's entry connection, not the server or its downstream links. See U11–U12 of the [implementation plan](2026-12-06-001-feat-commander-mesh-implementation-plan.md) for distribution, ownership and acceptance tests.
 
+### C6. Resolve SSH settings at the origin of a new login
+
+When an explicit operation needs a fresh connection, start from the initiating account's normal OpenSSH settings for the selected host. Apply that origin's Commander-wide defaults, then its operation settings, then any supported `--ssh-option KEY=VALUE` for this invocation. OpenSSH owns host configuration, disk keys, agent selection, host trust and prompts. Commander validates the effective settings against the operation: refuse a conflict by name before login rather than falling back to a different route or taking ownership of an unrelated master. Verify the actual destination and generation on the resulting stream as before.
+
+A Schumann-issued leg uses Schumann's settings even when requested from Mahler. Reusing a live verified connection does not apply new authentication options. Discovery, shutdown and release do not open SSH connections to apply settings. See U13 of the [implementation plan](2026-12-06-001-feat-commander-mesh-implementation-plan.md) for the option scopes, migration rules and empty-agent acceptance test.
+
 ## Walkthrough for review: two laptops, one Delta login
 
 1. A's client asks its local server for details and learns it peers with Schumann. It asks Schumann through that peer connection, learns Schumann peers with Delta, then requests Delta's own details through both maintained connections. A records a back-edge if Delta lists Schumann, without querying Schumann twice.
