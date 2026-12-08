@@ -40,7 +40,7 @@ A healthy SSH process, a working forward, and a route that will display windows 
 | R8 | `node add` brings one explicitly named SSH destination online: one interactive login covers checking for the release, installing it if missing, starting or reusing the user’s server, and verifying a direct control edge. Repeating the operation is safe. | Operator request after the Mahler → Schumann → Delta walkthrough; C4 |
 | R9 | `node shutdown` asks one identified Commander server to exit, locally or through existing mesh links. No PID lookup or separate originating-client enrollment. A fresh graph reflects loss of the live node while unrelated edges remain. | Operator request; C4 |
 
-**Boundaries:** Two roles only. Installation is opt-in for the single destination of `node add`. Discovery never installs, starts, upgrades or restarts software. No fleet rollout, worker registry, Slurm allocation management, clipboard bridge or migration of running X applications. Existing tmux snapshot/restore remains supported independently. Deliver static x86_64 GNU/Linux first; portability claims for ARM64 Linux or Termux require native qualification. The named sites are examples, not dependencies for automated tests.
+**Boundaries:** Two roles only. Installation is opt-in for the single destination of `node add` or `node install`. Discovery never installs, starts, upgrades or restarts software. No fleet rollout, worker registry, Slurm allocation management, clipboard bridge or migration of running X applications. Existing tmux snapshot/restore remains supported independently. Deliver static x86_64 GNU/Linux first; portability claims for ARM64 Linux or Termux require native qualification. The named sites are examples, not dependencies for automated tests.
 
 ---
 
@@ -162,6 +162,8 @@ Add TUI actions incrementally over the working CLI operations. In both interface
 ---
 
 ### U9. Add one named node in one login — R1, R3, R8; KTD1, KTD4, KTD7
+
+`node install ACCOUNT@HOST` exposes the installation phase independently. It publishes the local package and maintains `~/.local/bin/mkchad-commander`, without activation or registration. `node add` shares the installer on its original connection. Advance managed shell links by package version, independently of API compatibility and running generation; refuse unrelated entries without replacing them.
 
 **Depends on:** U1, U3, U4’s verified Unix path. Can precede further route execution, session UI and rotation. **Files:** `src/main.rs`, proposed `src/client/node.rs`, `src/ssh/bootstrap.rs`, `src/config.rs`, `src/server/{mod,peer}.rs`, `src/protocol.rs`, `README.md`, `AGENTS.md`; tests `tests/node_add.rs` and `tests/peer_pairing.rs`. Reuse `existing_unix` peer verification and the existing `serve`, private config and `hello` contracts. The current client is short-lived and server profiles are loaded at startup: add a local-helper-only, bounded registration operation to the running origin and an atomic private contact store. Do not require hand-editing JSONC or restarting the origin. Start the local entry server if absent using the same single-instance checks as for the remote server.
 

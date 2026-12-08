@@ -441,12 +441,17 @@ open_shell(target, terminal):
 
 Both actions use SSH directly and work without tmux. Clipboard integration remains later roadmap work.
 
-### C4. Add or shut down one node
+### C4. Install, add or shut down one node
 
 ```text
+node_install(explicit SSH destination):
+    let OpenSSH authenticate once; publish or verify the calling package in the account's release store
+    create the shell link if absent; advance a managed link only for a newer package version
+    close the connection and report the install result; no activation or enrollment
+
 node_add(explicit SSH destination, optional alias):
     establish or reuse one authenticated session to that destination; OpenSSH handles MFA
-    verify the expected Commander release; if absent, install the matching artifact privately
+    use the same installer on this connection for the selected API-compatible or fallback release
     reuse or start one same-account server at its node-local endpoint
     learn its identity over that SSH session; verify it again through the private control forward
     register the edge, retain the contact, and report ready; otherwise report the last known phase
