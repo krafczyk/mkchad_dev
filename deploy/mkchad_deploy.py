@@ -64,6 +64,8 @@ OPENCODE_DB_ACTIONS = [
     {"id": "opencode-db-verify", "phase": "verify", "path": "bin/install_opencode_db.sh", "args": ["--check"]},
 ]
 DEPLOYED_COMPONENTS = tuple(name for name, disposition in COMPONENTS.items() if disposition == "deployed")
+# Replacing these tools does not interfere with an already-running managed service.
+SERVICE_INDEPENDENT_COMPONENTS = frozenset({"opencode-db", "container_tools"})
 HOST_LAUNCHERS = ("nvim", "nvim_shell", "nvim_clear_data", "nvim_clear_npm_global", "mkchad", "mkchad-container-bootstrap", "mkchad-status-host-evidence", "mkchad-opencode-server-image", "mkchad-opencode-server", "install_nvim_container")
 
 
@@ -1092,6 +1094,8 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
 
     Source selection differs between release and developer modes; destination
     validation, lifecycle checks, apply order, and failure handling do not.
+    Service-independent-only selections skip lifecycle admission; mixed
+    selections require inactivity only for changes to runtime-affecting inputs.
     """
     started_at, roots, current, phase, failure_step = _timestamp(), _roots(), None, "preflight", "preflight"
     action_component_order = ("container_tools", "msk_containers", "opencode-db", "mkchad")
@@ -1173,9 +1177,11 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                         category="image-admission",
                         action="move the caller image outside NVIM_CONTAINER_DIR or activate the identical image, then rerun",
                     )
+            lifecycle_components = deployed.keys() - SERVICE_INDEPENDENT_COMPONENTS
+            needs_lifecycle = bool(lifecycle_components) or runtime_plan is not None or image is not None
             lifecycle = roots["home"] / ".local" / "bin" / "mkchad-opencode-server"
             active = False
-            if lifecycle.exists():
+            if needs_lifecycle and lifecycle.exists():
                 status = _capture([str(lifecycle), "status", "--json"], env={**os.environ, "HOME": str(roots["home"]), "XDG_CONFIG_HOME": str(roots["xdg_config_home"]), "XDG_DATA_HOME": str(roots["xdg_data_home"]), "XDG_STATE_HOME": str(roots["xdg_state_home"])}, timeout=40)
                 try:
                     payload = json.loads(status.stdout) if not status.returncode else None
@@ -1192,7 +1198,7 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
                         action="run mkchad-opencode-server status --json, repair its status response, then rerun",
                     )
                 active = payload["status"] != "inactive"
-            else:
+            elif needs_lifecycle:
                 msk_checkout = staged["msk_containers"][1] if "msk_containers" in staged else None
                 partial_paths = sorted(
                     (path for path in _managed_paths(roots, msk_checkout, image) if path.exists() or path.is_symlink()),
@@ -1211,12 +1217,13 @@ def _execute_components(deployed: dict[str, dict], artifact: dict, image: pathli
             recovery = staging / "recovery"
             recovery.mkdir(mode=0o700)
             host_mismatches = _host_tool_mismatches(staged, roots["home"])
-            checkout_mutation = any(not plan["compliant"] for _, plan in plans.values())
+            checkout_mutation = any(not plans[name][1]["compliant"] for name in lifecycle_components)
+            host_mutation = any(mismatch is not None for name, mismatch in host_mismatches.items() if name not in SERVICE_INDEPENDENT_COMPONENTS)
             runtime_compliant = runtime_plan is None or runtime_plan.compliant(roots)
-            mutation_required = checkout_mutation or any(mismatch is not None for mismatch in host_mismatches.values()) or image_info["choice"] == "install" or not runtime_compliant
-            if active and mutation_required:
+            runtime_mutation_required = checkout_mutation or host_mutation or image_info["choice"] == "install" or not runtime_compliant
+            if active and runtime_mutation_required:
                 raise DeploymentError(
-                    "managed service is active and target is not completely compliant",
+                    "managed service is active and runtime-affecting targets are not completely compliant",
                     category="lifecycle-status",
                     action="stop the managed service, then rerun the deployment",
                 )
@@ -1647,7 +1654,10 @@ def execute_developer_deployment(workspace: pathlib.Path, image: pathlib.Path | 
 
     Local commits are staged without consulting origins or release metadata.
     The procedure may update deployed checkouts and host tools; a supplied image
-    is never consumed from its caller path.
+    is never consumed from its caller path. Deployments selecting only opencode-db
+    and/or container_tools do not inspect or require an inactive managed service;
+    configuration, container launchers, image and native-package changes retain
+    that requirement. Standalone tools still require an installed msk checkout.
     """
     if not UUID.fullmatch(run_id):
         raise DeploymentError("invalid developer handoff")

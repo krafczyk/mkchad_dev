@@ -260,11 +260,154 @@ class DeveloperWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.selected_actions, [])
 
     def test_selected_mutation_still_requires_inactivity(self):
-        """Component filtering does not bypass the global service lifecycle gate."""
+        """Runtime-affecting component changes still require an inactive service."""
         self.assertEqual(self._deploy_selected(["--install-component", "mkchad"], lifecycle="healthy"), 2)
         self.assertIn("lifecycle-status", self.selected_result["diagnostic"])
         self.assertFalse((self.root / "config/mkchad").exists())
         self.assertFalse(self.selected_installer_calls)
+
+    def test_database_tool_installs_updates_and_repairs_while_service_is_active(self):
+        """Standalone utility changes must not require stopping the managed service."""
+        arguments = ["--install-component", "opencode-db"]
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 0)
+        destination = self.root / "data/mkchad/components/opencode-db"
+        self.assertEqual(self._commit_value(destination), self._commit_value(self.database))
+        self.assertEqual(self.selected_result["selected_components"], ["opencode-db"])
+        self.assertEqual(self.selected_actions, [
+            ("opencode-db", "opencode-db-preflight"),
+            ("opencode-db", "opencode-db-install"),
+            ("opencode-db", "opencode-db-verify"),
+        ])
+        (self.database / "tool-update").write_text("new utility version")
+        self._commit(self.database, "update database tool")
+        launcher = self.root / "home/.local/bin/opencode-db"
+        launcher.write_text("outdated launcher")
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="degraded"), 0)
+        self.assertEqual(self._commit_value(destination), self._commit_value(self.database))
+        self.assertEqual(launcher.read_bytes(), (self.database / "bin/opencode-db").read_bytes())
+        self.assertFalse(self.selected_installer_calls)
+        self.assertFalse((self.root / "config/mkchad").exists())
+
+    def test_database_tool_does_not_probe_lifecycle_or_require_partial_replacement(self):
+        """Missing or unusable service tooling is irrelevant to a utility-only install."""
+        launcher = self.root / "home/.local/bin/nvim_shell"
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text("preserve runtime launcher")
+        real_capture = self.deploy._capture
+
+        def capture(command, **kwargs):
+            if pathlib.Path(command[0]).name == "mkchad-opencode-server":
+                self.fail("utility install probed the service lifecycle")
+            return real_capture(command, **kwargs)
+
+        with mock.patch.object(self.deploy, "_capture", side_effect=capture), mock.patch.object(
+            self.deploy, "_managed_paths", side_effect=AssertionError("runtime partial-target inspection")
+        ):
+            for lifecycle in (None, "malformed", "starting", "failed"):
+                with self.subTest(lifecycle=lifecycle):
+                    (self.database / "tool-update").write_text(str(lifecycle))
+                    self._commit(self.database, "update utility")
+                    self.assertEqual(self._deploy_selected(["--install-component", "opencode-db"], lifecycle=lifecycle), 0)
+        self.assertEqual(launcher.read_text(), "preserve runtime launcher")
+
+    def test_database_tool_changes_do_not_block_compliant_runtime_selection(self):
+        """A mixed install gates actual runtime changes, not an unrelated utility update."""
+        arguments = ["--install-component", "mkchad,opencode-db"]
+        self.assertEqual(self._deploy_selected(arguments), 0)
+        (self.database / "tool-update").write_text("new utility version")
+        self._commit(self.database, "update database tool")
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 0)
+        destination = self.root / "data/mkchad/components/opencode-db"
+        self.assertEqual(self._commit_value(destination), self._commit_value(self.database))
+        before = self._commit_value(destination)
+        (self.database / "tool-update").write_text("next utility version")
+        self._commit(self.database, "next database tool")
+        (self.mkchad / "init.lua").write_text("return { changed = true }")
+        self._commit(self.mkchad, "runtime config change")
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 2)
+        self.assertIn("lifecycle-status", self.selected_result["diagnostic"])
+        self.assertEqual(self._commit_value(destination), before)
+        self.assertEqual(self.selected_actions, [])
+
+    def test_database_tool_lifecycle_exemption_preserves_dirty_work_refusals(self):
+        """Exempting service inactivity must not bypass source/target admission."""
+        arguments = ["--install-component", "opencode-db"]
+        self.assertEqual(self._deploy_selected(arguments), 0)
+        destination = self.root / "data/mkchad/components/opencode-db"
+        before = self._commit_value(destination)
+        dirty = self.database / "local-work"
+        dirty.write_text("preserve source")
+        with self.assertRaisesRegex(self.deploy.DeploymentError, "local work"):
+            self.deploy.admit_developer_workspace(self.workspace, components=("opencode-db",))
+        self.assertEqual(dirty.read_text(), "preserve source")
+        dirty.unlink()
+        (destination / "local-work").write_text("preserve target")
+        (self.database / "tool-update").write_text("new utility version")
+        self._commit(self.database, "update database tool")
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 2)
+        self.assertEqual((destination / "local-work").read_text(), "preserve target")
+        self.assertEqual(self._commit_value(destination), before)
+
+    def test_container_tool_update_is_allowed_with_active_service(self):
+        """Shared host executable replacement does not require stopping the service."""
+        self.assertEqual(self._deploy_selected([*self._command_args(), "--install-component", "msk_containers"]), 0)
+        parent = self.root / "data/mkchad/components/msk_containers"
+        parent_before = self._commit_value(parent)
+        destination = self.root / "data/mkchad/components/msk_containers/container_tools"
+        (self.tools / "tool.sh").write_text("#!/bin/sh\nexit 1\n")
+        self._commit(self.tools, "update runtime tools")
+        self.assertEqual(self._deploy_selected(["--install-component", "container_tools"], lifecycle="healthy"), 0)
+        self.assertEqual(self._commit_value(destination), self._commit_value(self.tools))
+        self.assertEqual(self._commit_value(parent), parent_before)
+        self.assertEqual(len(self.selected_installer_calls), 1)
+        self.assertEqual(self.selected_actions, [])
+        self.assertEqual(self._deploy_selected(["--install-component", "container_tools,opencode-db"], lifecycle="healthy"), 0)
+        self.assertEqual(self.selected_result["selected_components"], ["container_tools", "opencode-db"])
+        self.assertEqual(len(self.selected_installer_calls), 1)
+        self.assertTrue((self.root / "data/mkchad/components/opencode-db").exists())
+
+    def test_container_tool_selection_skips_lifecycle_but_requires_parent(self):
+        """Missing/unusable service tooling is irrelevant; an installed parent is not."""
+        arguments = ["--install-component", "container_tools"]
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 2)
+        self.assertIn("component-prerequisite", self.selected_result["diagnostic"])
+        self.assertFalse(self.selected_installer_calls)
+        self.assertEqual(self._deploy_selected([*self._command_args(), "--install-component", "msk_containers"]), 0)
+        (self.root / "home/.local/bin/mkchad-opencode-server").unlink()
+        with mock.patch.object(self.deploy, "_managed_paths", side_effect=AssertionError("runtime partial-target inspection")):
+            for lifecycle in (None, "malformed"):
+                with self.subTest(lifecycle=lifecycle):
+                    (self.tools / "tool-update").write_text(str(lifecycle))
+                    self._commit(self.tools, "update container tool")
+                    self.assertEqual(self._deploy_selected(arguments, lifecycle=lifecycle), 0)
+                    self.assertEqual(len(self.selected_installer_calls), 1)
+
+    def test_image_changes_still_require_inactivity(self):
+        """Matching launcher/tool checkouts cannot authorize a different active image."""
+        arguments = [*self._command_args(), "--install-component", "msk_containers"]
+        self.assertEqual(self._deploy_selected(arguments), 0)
+        active = self.root / "home/containers/selected.sif"
+        before = active.read_bytes()
+        (self.root / "image.sif").write_bytes(b"different image")
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 2)
+        self.assertIn("lifecycle-status", self.selected_result["diagnostic"])
+        self.assertEqual(active.read_bytes(), before)
+        self.assertFalse(self.selected_installer_calls)
+        self.assertEqual(self.selected_actions, [])
+
+    def test_msk_launcher_changes_still_require_inactivity(self):
+        """The service-independent nested tools do not exempt their launcher parent."""
+        arguments = [*self._command_args(), "--install-component", "msk_containers"]
+        self.assertEqual(self._deploy_selected(arguments), 0)
+        destination = self.root / "data/mkchad/components/msk_containers"
+        before = self._commit_value(destination)
+        (self.msk / "launcher-update").write_text("new launchers")
+        self._commit(self.msk, "update launchers")
+        self.assertEqual(self._deploy_selected(arguments, lifecycle="healthy"), 2)
+        self.assertIn("lifecycle-status", self.selected_result["diagnostic"])
+        self.assertEqual(self._commit_value(destination), before)
+        self.assertFalse(self.selected_installer_calls)
+        self.assertEqual(self.selected_actions, [])
 
     def test_compliant_selected_config_allows_active_service_despite_unselected_mismatch(self):
         """Unselected source/target drift must not turn a verify-only rerun into mutation."""

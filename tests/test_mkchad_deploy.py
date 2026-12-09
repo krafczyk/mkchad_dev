@@ -782,19 +782,19 @@ class DeploymentExecutionTests(unittest.TestCase):
         self.assertIn("Host Launcher Recovery in msk_containers/docs/host-installation.md", diagnostic)
         self.assertNotIn("command-failure", diagnostic)
 
-    def test_opencode_db_launcher_mismatch_requires_inactive_lifecycle_and_reinstalls(self):
+    def test_opencode_db_launcher_mismatch_reinstalls_with_active_lifecycle(self):
+        """A utility-only mismatch may be repaired beside a compliant active runtime."""
         self.assertEqual(self._execute(), 0)
         launcher = self.home / ".local" / "bin" / "opencode-db"
         launcher.write_text("outdated\n", encoding="ascii")
         os.environ["LIFECYCLE_STATUS"] = "healthy"
-        self.assertEqual(self._execute("223e4567-e89b-12d3-a456-426614174000"), 2)
-        self.assertIn("lifecycle-status", self._result()["diagnostic"])
-        os.environ["LIFECYCLE_STATUS"] = "inactive"
-        self.assertEqual(self._execute("323e4567-e89b-12d3-a456-426614174000"), 0)
+        self.assertEqual(self._execute("223e4567-e89b-12d3-a456-426614174000"), 0)
         self.assertEqual(launcher.read_bytes(), (self._destination("opencode-db") / "bin" / "opencode-db").read_bytes())
         statuses = {action["id"]: action["status"] for action in self._result()["actions"]}
         self.assertEqual(statuses["opencode-db-install"], "succeeded")
         self.assertEqual(statuses["opencode-db-verify"], "succeeded")
+        self.assertEqual(statuses["host-tools-install"], "skipped-compliant")
+        self.assertEqual(statuses["image-install"], "skipped-compliant")
 
     def test_opencode_db_action_failure_and_unsafe_launcher_are_reported(self):
         os.environ["OPENCODE_DB_INSTALL_STATUS"] = "7"

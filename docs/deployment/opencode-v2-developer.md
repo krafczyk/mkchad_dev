@@ -112,8 +112,23 @@ MKCHAD_GPU=none ./deploy/mkchad_develop.py --install-component opencode-runtime
 ```
 
 Unselected checkouts and host tools are not validated or installed; unrelated
-local work in those components is left untouched. Lifecycle and deployment locks
-still apply, and selected changes require an inactive managed service. The result
+local work in those components is left untouched. Deployment locks and dirty-work
+protection still apply. Configuration, `msk_containers` launchers, image and runtime
+package changes require an inactive managed service. `opencode-db` and
+`container_tools` can be installed or updated while the service is running,
+individually or together:
+
+```sh
+./deploy/mkchad_develop.py --install-component opencode-db
+./deploy/mkchad_develop.py --install-component container_tools,opencode-db
+```
+
+These utility/tool-only selections skip lifecycle status and missing-lifecycle
+partial-target checks; `--replace-partial` is not required. In mixed selections,
+only runtime-affecting changes require inactivity: updating these tools alongside
+already-compliant runtime components is allowed, but selecting a runtime update
+with them does not bypass the stop requirement. Standalone `container_tools` still
+requires an installed `msk_containers` checkout. The result
 lists effective `selected_components`, including automatic dependencies.
 `--image` is accepted only with `msk_containers`; omit it for other selections.
 Configuration-owned components such as `opencode.nvim` and `compound-engineering`

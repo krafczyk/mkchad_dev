@@ -201,11 +201,14 @@ class NativeRuntimeTests(unittest.TestCase):
         self.assertFalse((self.fixture.root / 'data/mkchad/components/msk_containers').exists())
 
     def test_runtime_group_only_still_requires_inactive_service_for_package_changes(self):
-        """The selector must retain the ordinary runtime lifecycle gate."""
+        """Adding an independent utility must not bypass the package lifecycle gate."""
         self._runtime_prerequisites()
-        self.assertEqual(self._deploy(public=True, components=['opencode-runtime'], active=True), 2)
-        self.assertIn('lifecycle-status', json.loads(self.result_path.read_text())['diagnostic'])
-        self.assertFalse(hasattr(self, 'install_command'))
+        for components in (['opencode-runtime'], ['opencode-db', 'opencode-runtime']):
+            with self.subTest(components=components):
+                self.assertEqual(self._deploy(public=True, components=components, active=True), 2)
+                self.assertIn('lifecycle-status', json.loads(self.result_path.read_text())['diagnostic'])
+                self.assertFalse(hasattr(self, 'install_command'))
+                self.assertFalse((self.fixture.root / 'data/mkchad/components/opencode-db').exists())
 
     def test_snapshots_and_installs_selected_packages_without_starting_server(self):
         """Native packages join the ordinary isolated developer target procedure."""

@@ -230,6 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     group names and replaces the default four checkout groups. Only selected
     sources are admitted. msk_containers includes its container_tools dependency.
     ``--image`` is required only when msk_containers is selected.
+    Installing only ``opencode-db`` and/or ``container_tools`` skips service
+    lifecycle admission. Runtime-affecting changes still require an inactive
+    managed service, including in mixed selections.
 
     Args:
         argv: Optional CLI arguments; process arguments are used when omitted.
@@ -246,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--replace-partial", action="store_true")
     parser.add_argument(
         "--install-component", action="append", metavar="NAMES",
-        help="install only these comma-separated groups (repeatable): " + ", ".join((*deploy.DEPLOYED_COMPONENTS, "opencode-runtime")),
+        help="install only these comma-separated groups (repeatable): " + ", ".join((*deploy.DEPLOYED_COMPONENTS, "opencode-runtime")) + "; opencode-db/container_tools-only installs do not require stopping the managed service",
     )
     parser.add_argument(
         "--install-runtime", action="store_true",

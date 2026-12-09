@@ -9,6 +9,23 @@ image is required only when selecting `msk_containers` (which includes
 `opencode-runtime` is selected or `--install-runtime` is supplied. Both runtime
 options use the artifacts declared in `deploy/opencode-runtime.json`.
 
+Installing only `opencode-db` and/or `container_tools` is allowed while the managed
+service is running:
+
+```bash
+./deploy/mkchad_develop.py --install-component opencode-db
+./deploy/mkchad_develop.py --install-component container_tools
+```
+
+These update the selected utility checkout/launcher or container-tools checkout
+and host executable without opening session databases, so no lifecycle status
+check or `--replace-partial` assertion is needed. Standalone `container_tools`
+still requires an installed `msk_containers` checkout. Configuration,
+`msk_containers` launchers, image and OpenCode package changes still require
+inactivity. In a mixed selection, only changes to these runtime-affecting inputs
+block an active service; utility/tool changes alone do not. Dirty-work protection,
+deployment locks, installer checks and result publication still apply.
+
 `mkchad-release` is the separate tagged-release deployment command. It supports one trusted
 operator on a trusted host. Provision the release-owned launcher at
 `~/.local/bin/mkchad-release` before deploying the first schema-2 release.
@@ -136,8 +153,8 @@ the run with a controlled diagnostic.
 The command stages selected local commits and then follows the regular
 deployment procedure. Destinations still require their canonical origins and
 are protected when dirty. Checkouts converge exactly to the selected commits;
-host-tool actions, lifecycle inactivity for required mutation, partial-target
-handling, shared locks, logs, and result publication all remain in effect.
+host-tool actions, lifecycle inactivity for runtime-affecting mutation,
+partial-target handling, shared locks, logs, and result publication all remain in effect.
 Failures stop at the first failed step while retaining earlier successful work.
 Repair the reported issue and rerun the same command; `--replace-partial`
 asserts inactivity only when replacing a target that has managed paths but no
@@ -167,8 +184,8 @@ developer deployment requires `deploy/opencode-runtime.json`, records clean loca
 `opencode` source identity and snapshots the needed
 `opencode-project-reload` and `config_files` inputs. The selected OpenCode/controls release artifacts must
 match those source commits. Missing/outdated native packages participate in the
-same inactivity interlock as checkout/tool changes. Before target mutation it
-prepares the digest-checked public archives and exact controls tarball. After
+same inactivity interlock as runtime-affecting checkout/tool changes. Before target
+mutation it prepares the digest-checked public archives and exact controls tarball. After
 host tools/image setup it installs the packages through the ordinary
 `nvim_shell`/Node/npm path and verifies the resulting prefix. A matching prefix
 skips download/install on repeat runs. Runtime package/source evidence is added
@@ -188,7 +205,8 @@ side effect.
 Both commands perform complete preflight before mutating a final checkout:
 
 1. They validate the selected release manifest or local commits, any selected
-   image, action files, destinations, and lifecycle status.
+   image, action files, destinations, and lifecycle status when runtime-affecting
+   components are selected.
 2. It applies exact detached component checkouts and component-owned installer
    actions. Dirty, unexpected, or wrong-origin targets stop the run without
    reset, stash, merge, overwrite, or rollback.
@@ -196,9 +214,11 @@ Both commands perform complete preflight before mutating a final checkout:
    installation. Release success then reports configuration pending; developer
    success reports only the selected local deployment state.
 
-An inactive service is required for mutation. When every checkout, host tool,
-and image already complies, an active service is allowed for a verify-only
-rerun. The omitted apply actions are recorded as `skipped-compliant`.
+An inactive service is required for runtime-affecting mutation. `opencode-db`
+and `container_tools` can change while the service runs. If all selected
+runtime-affecting checkouts, host launchers, packages and images already comply,
+an active service is allowed; unchanged apply actions are recorded as
+`skipped-compliant`.
 
 `opencode-db` is a deployed child at
 `${XDG_DATA_HOME:-$HOME/.local/share}/mkchad/components/opencode-db`. Its
@@ -233,9 +253,10 @@ mkchad-release --release TAG --image /absolute/path/to/image.sif \
   --replace-partial
 ```
 
-The option bypasses only the missing-lifecycle guard. A lifecycle launcher that
-reports an active noncompliant service still blocks, as do dirty or wrong-origin
-checkouts, unsafe installer outputs, and invalid image inputs.
+The option bypasses only the missing-lifecycle guard for runtime-affecting
+selections. A lifecycle launcher that reports an active service still blocks
+runtime-affecting changes, as do dirty or wrong-origin checkouts, unsafe installer
+outputs, and invalid image inputs.
 
 If an action fails, prior successful changes remain. Repair the reported step
 and rerun the same command; no rollback or recovery command exists.
