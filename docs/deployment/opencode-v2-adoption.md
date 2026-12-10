@@ -85,7 +85,7 @@ the declared editor plugin through Lazy; retain the existing lazy-lock file.
 ## 4. Activate and accept the selected generation
 
 Start through the managed lifecycle owner, not native daemon discovery or
-replacement. Check the selected full `2.5.1-mkchad.1` version, TLS/CA and paired editor/TUI
+replacement. Check the selected full `2.5.1-mkchad.2` version, TLS/CA and paired editor/TUI
 identity. Allow the first CE package preparation to settle; if the native TUI
 shows its transient unavailable-location warning, restart the client after
 resources are ready rather than moving/resetting the session.

@@ -12,58 +12,56 @@ checkout. Image installer actions retain that original build identity.
 
 ## Current source selection (2026-12-10)
 
-The pre-fix deployment selection on `mkchad-v1-2` uses the following source
-pins and published runtime release. `deploy/release.json`,
-`deploy/opencode-runtime.json` and the tracked Schumann plugin pin retain that
-selection. The parent controls gitlink now records the separately qualified
-candidate described below; it is not a deployment-pin update. The configuration
-checkout is still applied independently.
+The deployment selection on `mkchad-v1-2` uses the following source pins and
+published runtime release. `deploy/release.json`, the parent gitlinks,
+`deploy/opencode-runtime.json` and the tracked Schumann controls-preparation
+helper agree. The configuration checkout is still applied independently.
 
 | Component | Selected source / version |
 | --- | --- |
-| OpenCode | `a63d353ed98fed6215b9fd55aea3c126802f281f`, published `2.5.1-mkchad.1` from `mkchad-2.5.1` |
-| CE | `ecb9aad26917ea62af17c3f4eac81996a214e417`, local `mkchad`, including execution waiting |
-| MkChad | `a31745c175d90782fa7116f8fe9622981958f264`, `mkchad-v1-2` |
-| Container recipes / host launchers | `b44915d25a449726dd588f545a800beb67cf9ac5`, `mkchad-v1-2` |
+| OpenCode | `52b6903f6f9fdad824f2ff16c033b2c69051aabf`, published `2.5.1-mkchad.2` from `mkchad-2.5.1` |
+| CE | `ecb9aad26917ea62af17c3f4eac81996a214e417`, published `mkchad`, including execution waiting |
+| MkChad | `ead3165bf3f2f1d02a324640b487f83acb26251d`, `mkchad-v1-2`; deployment guidance refresh only |
+| Container recipes / host launchers | `8270f69ee91e4e342e2384bfcf1431086a13e959`, `mkchad-v1-2` |
 | Nested container-tools | `281a1e64e48d656e7c82a6ca0281d4eedba1d16c`, `mkchad-v1`; shared by image recipes and host source |
 | Editor | `52d848181a8b1fd9f57500666651b26184250dfc`, `mkchad-v1-2`; also selected in MkChad's Lazy specification |
-| Direct TUI controls | `43eff7221419a8d3549f664263a9e28a922b19c2`, `mkchad-v1-2`; built entry unchanged |
-| Usage plugin | npm `opencode-codex-usage@2.2.2`, current registry `latest`; integrity unchanged |
+| Direct TUI controls | `46c06644eae3fdb43f410923bf6ad61208809691`, published `mkchad-v1-2`; rebuilt version-set identity |
+| Usage plugin | npm `opencode-codex-usage@2.2.2`, reviewed exact version; integrity unchanged |
 | Database utility | `48fe2862579b95ec4eaabaa3333658bfaec69ac7`, `mkchad-v1-2` |
-| Configuration | `mkchad-v1-2` parent gitlink; CE pin above, materialization tools `b02a3583fa2804be08970219d5873b91337e2c56` |
-| Commander | `b45e7ef5936f641b78f72a2970b7d541b0314c96`, local `mkchad-v1-2` parent gitlink |
+| Configuration | `74620722c55877cc15f81c290853e8b7d45baade`, `mkchad-v1-2`; CE pin above, materialization tools `b02a3583fa2804be08970219d5873b91337e2c56` |
+| Commander | `b45e7ef5936f641b78f72a2970b7d541b0314c96`, published `mkchad-v1-2` parent gitlink |
 
 Both downloaded release archives matched `SHA256SUMS` and GitHub asset
 digests; metadata and contained binary hashes were checked. The x64 executable
-reported `opencode v2.5.1-mkchad.1` under isolated HOME/XDG/service/database
+reported `opencode v2.5.1-mkchad.2` under isolated HOME/XDG/service/database
 roots. Current runtime hashes:
 
 | Artifact | SHA-256 |
 | --- | --- |
-| x64 tarball | `26e2e41d7a5fefd7cca61c1dadd6bd22fe106ee35413e9972d5706a850f1dc78` |
-| x64 binary | `24d62a721036fcb02aaa65ed2b91bac0d5f5052952b4c811591cf922e4230d09` |
-| ARM64 tarball | `feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63` |
-| ARM64 binary | `697cecc1b37986497caac6a38f749697903ed898710abf0bc368bedf105d08c1` |
+| x64 tarball | `ada2548a66150ba6f4637b3dde3e325e1eb9987115a3f2d634af9af27e8ee012` |
+| x64 binary | `07e0c3f533bc256b60da3985128e960ac3d6cc45f3fbba632235e7fd78f6f9e4` |
+| ARM64 tarball | `5cd11caf5eabce03a3c879c9a9b3b4e030849010a7eded88e7b84750e9af1292` |
+| ARM64 binary | `42db4c185de53303da8abd625697dcb2a8de2aba34be345a81d111cfc43fb057` |
 
 The refreshed recipes select the same OpenCode release for future x64/ARM64
 builds. They do not replace or relabel the admitted base SIF. No new image build,
 ARM execution, provider trial or live configuration/deployment was performed
 for this pin refresh. The CE source fix already passed 3,205 deterministic tests;
-a fresh live CE workflow remains outstanding. New local CE/configuration,
-container and parent commits must be published before another host can fetch
-their pins.
+a fresh live CE workflow remains outstanding. The exact child revisions are
+published; another host must fetch the updated parent and recursive gitlinks
+before using the new selection.
 
 The separate v1 database-tool progress commit `ff01c8e` remains on `mkchad-v1`.
 The active child checkout now selects the v2 commit above; no v1 work was
 discarded, rewritten or folded into the v2 selection.
 
-Refresh verification passed 194 parent Python tests, the real container-tools
+The earlier `.1` refresh passed 194 parent Python tests, the real container-tools
 builder gate and release source-selection checks, container tooling/candidate
 checks, the isolated materialization suite, four source-configuration tests and
 four controls preparation tests. Read-only source admission also confirmed all
 eight component HEADs, the CE/Lazy pins, controls hashes and runtime selection.
 
-## Published native TUI controls fix; selection pending
+## Published native TUI controls fix
 
 Subsequent qualification found that published `2.5.1-mkchad.1` lacks the
 `Context.mkchad.captureSession` interface required by the external
@@ -120,16 +118,60 @@ No unchanged broad source suite was repeated for this tag-only publication.
 Native ARM64 build/version/updater smoke does not establish five-control ARM64
 runtime parity; no physical touch or real-provider qualification is claimed.
 
-Publication does not select deployment or mutate live state. The runtime,
-release and configuration-helper pins above remain on the pre-fix selection.
-A separate selection update must advance the source/archive/binary pins and
-matching controls/configuration helper together. The published `.1` executable
-remains incompatible; no metadata change relabels it as fixed.
+Publication itself did not select deployment or mutate live state. The
+subsequently authorized pin update now selects `.2` and matching
+source/archive/binary/controls/helper identities together, removing the earlier
+intentional source-admission mismatch. The published `.1` executable remains
+incompatible; no metadata change relabels it as fixed.
 
-Until those selections move together, developer runtime source admission
-intentionally fails closed because the controls checkout differs from the
-recorded runtime source. Use a checkout of the recorded pre-fix deployment for
-reproduction of that selection; do not bypass the source or digest checks.
+## Deployment-readiness review
+
+The current x64/CPU source selection is coherent. Real `RuntimePlan` admission
+accepts the clean OpenCode, controls and configuration commits; all eight release
+component HEADs, helper/component bundle digests, CE configuration pin and
+published artifact identities match. The historical SIF identity is unchanged.
+Receipts for this update use `v251/runs/pins2-*` beneath the approved task root.
+After 19 focused runtime tests passed, final verification passed all 194 parent
+Python tests, the real static container-tools builder and release-source gate.
+Remote-ref checks confirmed all 11 direct/nested child HEADs are published on
+their intended branches.
+
+The review resolved a cold-host availability blocker: the selected CE commit was
+absent from GitHub and the controls branch still exposed its older revision.
+Impact was failure to load the selected plugins on a fresh host, occurrence was
+expected with an empty cache, and confidence was high from the GitHub 422 and
+remote-ref observations (P1). Exact CE/controls commits were pushed without
+rewriting history; API reads now resolve them and the real cold plugin loader
+activated the selected CE revision. The selected Commander source was also
+published before the parent handoff; no Commander implementation changed here.
+
+The actual released `.2` executable loaded both current config layers under
+fresh HOME/all XDG/cache/service/database roots, with only the auxiliary prefix
+remapped to a private fixture. CE, Schumann policy and Codex usage registered as
+active. Effective 500K/20K/8K compaction, depth2, ordered permissions and
+`high`/`max`/disabled-`none` model policy matched. Its real PTY exposed usage and
+inspection commands. No provider prompts or live state were used; both processes
+were reaped. Four source-config tests, four helper tests, exact real helper
+planning/packaging, container tooling/candidate checks and the isolated
+materialization suite passed.
+
+No remaining source/config incompatibility was observed. This is not permission
+to bypass the operator cutover gates:
+
+- Preserve the existing authoritative database, password and TLS/proxy settings.
+  `.2` builds channel `latest`, defaulting to `opencode.db`; migrated Schumann
+  history remains explicitly selected as `opencode-stable.db`. Verify there is
+  no unintended `OPENCODE_DB` override. Protected settings were not decrypted
+  or inspected, so live values and credential readiness remain operator checks.
+- Retain a coherent rollback set, stop the old generation through its owner,
+  install the selected runtime group explicitly, and apply source configuration
+  through its materialization owner. Do not use native service replacement.
+- Confirm selected version, TLS/CA, editor targeting and history on the actual
+  host. A fresh authorized provider/CE workflow, model entitlement and the
+  previously declared peer-quality checks remain separate live acceptance.
+
+No new SIF, ARM64 control-parity, GPU or physical-touch qualification is claimed.
+No production install, migration, configuration application or restart occurred.
 
 ## Historical source and artifact identities
 
@@ -148,10 +190,11 @@ at `419b788d267bf58cbc410fcb028b00c35a44c521`.
 | Controls built entry SHA-256 | `43fb4a0965f7d7d9c2c16ff33171f26f0951ea3b7292511e1ebfcaecc5ed2414` |
 | Usage package | `opencode-codex-usage@2.2.2`, native-v2 server/TUI wrappers |
 
-The controls archive is prepared from those committed runtime-only files by
-`config_files/scripts/prepare_opencode_v2_controls.py`; it is not rebuilt or
-fetched through compiled OpenCode's failing Git-preparation path. The archive
-receipt binds its actual bytes to the reviewed built entry.
+The historical controls archive was prepared from those committed runtime-only
+files by the then-selected `config_files/scripts/prepare_opencode_v2_controls.py`;
+it was not rebuilt or fetched through compiled OpenCode's failing Git-preparation
+path. Its archive receipt binds its bytes to that reviewed built entry; the
+current helper now selects `46c0664` instead.
 
 ## Historical evidence and limits
 

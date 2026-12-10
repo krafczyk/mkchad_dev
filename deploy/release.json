@@ -5,7 +5,7 @@
       "name": "msk_containers",
       "disposition": "deployed",
       "repository": "git@github.com:krafczyk/msk_containers",
-      "commit": "b44915d25a449726dd588f545a800beb67cf9ac5",
+      "commit": "8270f69ee91e4e342e2384bfcf1431086a13e959",
       "destination": {
         "root": "xdg_data_home",
         "path": "mkchad/components/msk_containers"
@@ -56,7 +56,7 @@
       "name": "mkchad",
       "disposition": "deployed",
       "repository": "git@github.com:krafczyk/mkchad",
-      "commit": "a31745c175d90782fa7116f8fe9622981958f264",
+      "commit": "ead3165bf3f2f1d02a324640b487f83acb26251d",
       "destination": {
         "root": "xdg_config_home",
         "path": "mkchad"
@@ -109,7 +109,7 @@
       "name": "opencode",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/opencode.git",
-      "commit": "a63d353ed98fed6215b9fd55aea3c126802f281f"
+      "commit": "52b6903f6f9fdad824f2ff16c033b2c69051aabf"
     },
     {
       "name": "opencode.nvim",
@@ -121,7 +121,7 @@
       "name": "opencode-project-reload",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/opencode-project-reload.git",
-      "commit": "43eff7221419a8d3549f664263a9e28a922b19c2"
+      "commit": "46c06644eae3fdb43f410923bf6ad61208809691"
     },
     {
       "name": "compound-engineering",

@@ -28,8 +28,10 @@ Only that explicit
 package-install mode requires their selected artifacts to correspond to those
 source revisions; update the matching artifact selection before using it.
 
-The current source selection is OpenCode `2.5.1-mkchad.1` at
-`a63d353ed98fed6215b9fd55aea3c126802f281f`, paired with CE `ecb9aad2`.
+The current source selection is OpenCode `2.5.1-mkchad.2` at
+`52b6903f6f9fdad824f2ff16c033b2c69051aabf`, paired with CE `ecb9aad2`
+and direct controls `46c0664`. Runtime archive/binary hashes and the controls
+preparation helper select the same qualified artifacts.
 The parent remains on `mkchad-v1-2`; OpenCode's branch hint intentionally follows
 the published `mkchad-2.5.1` release branch, CE follows `mkchad`, and Commander
 follows `mkchad-v1-2`. Recursive submodule update uses exact parent gitlinks,
@@ -198,10 +200,12 @@ already-loaded clients retain their startup configuration.
 ### Pin the authoritative database
 
 The migrated Schumann installation treats `opencode-stable.db` as authoritative
-history. The current release was compiled with channel `stable`, which selects
-that filename instead of `opencode.db`; the underlying release-policy mismatch
-is tracked in [krafczyk/opencode#1](https://github.com/krafczyk/opencode/issues/1).
-Do not rename it or switch back to an older `opencode.db` during an update.
+history, retained from its earlier `stable`-channel installation. The selected
+`.2` release workflow builds the `latest` channel, whose native default is
+`opencode.db`. The earlier release-policy mismatch is tracked in
+[krafczyk/opencode#1](https://github.com/krafczyk/opencode/issues/1).
+Retain explicit database selection; do not rename history or fall back to an
+older `opencode.db` when changing package/channel identity.
 
 With the updated MkChad lifecycle and host launchers, add the following setting
 to the existing protected mode-0600
