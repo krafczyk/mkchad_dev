@@ -28,6 +28,14 @@ Only that explicit
 package-install mode requires their selected artifacts to correspond to those
 source revisions; update the matching artifact selection before using it.
 
+The current source selection is OpenCode `2.5.1-mkchad.1` at
+`a63d353ed98fed6215b9fd55aea3c126802f281f`, paired with CE `ecb9aad2`.
+The parent remains on `mkchad-v1-2`; OpenCode's branch hint intentionally follows
+the published `mkchad-2.5.1` release branch, CE follows `mkchad`, and Commander
+follows `mkchad-v1-2`. Recursive submodule update uses exact parent gitlinks,
+not branch-tip inference. The source/artifact inventory and verification limits
+are in [qualification](opencode-v2-qualification.md#current-source-selection-2026-12-10).
+
 Unselected children may be dirty or uninitialized. If a selected child contains
 unrelated work, use a fresh clone rather than copying that dirty tree or resetting
 it. A recursive clone of this parent branch obtains the recorded v2 database-tool

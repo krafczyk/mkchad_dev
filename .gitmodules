@@ -21,7 +21,7 @@
 [submodule "opencode"]
 	path = opencode
 	url = git@github.com:krafczyk/opencode.git
-	branch = mkchad-v1-2
+	branch = mkchad-2.5.1
 [submodule "config_files"]
 	path = config_files
 	url = git@github.com:krafczyk/config_files.git
@@ -33,4 +33,4 @@
 [submodule "mkchad-commander"]
 	path = mkchad-commander
 	url = git@github.com:krafczyk/mkchad-commander.git
-	branch = mkchad-v1
+	branch = mkchad-v1-2

@@ -1,12 +1,12 @@
 {
   "architecture": "x86_64",
   "prefix_key": "linux-x64-node24",
-  "version": "2.0.26-mkchad.1",
+  "version": "2.5.1-mkchad.1",
   "opencode": {
-    "source_commit": "c0f406d5532e1751a1becca47389de157c03c2b6",
-    "url": "https://github.com/krafczyk/opencode/releases/download/v2.0.26-mkchad.1/opencode-ai-2.0.26-mkchad.1-linux-x64.tgz",
-    "sha256": "ac61e80974326fe9ec826fbaa531f4b600c864eb3d3aa348b8490f8b3605855b",
-    "binary_sha256": "1c387d627f5692369b3789a8a1efb5110a60722acf08bc127f2d5af326256721"
+    "source_commit": "a63d353ed98fed6215b9fd55aea3c126802f281f",
+    "url": "https://github.com/krafczyk/opencode/releases/download/v2.5.1-mkchad.1/opencode-ai-2.5.1-mkchad.1-linux-x64.tgz",
+    "sha256": "26e2e41d7a5fefd7cca61c1dadd6bd22fe106ee35413e9972d5706a850f1dc78",
+    "binary_sha256": "24d62a721036fcb02aaa65ed2b91bac0d5f5052952b4c811591cf922e4230d09"
   },
   "controls": {
     "source_commit": "43eff7221419a8d3549f664263a9e28a922b19c2",

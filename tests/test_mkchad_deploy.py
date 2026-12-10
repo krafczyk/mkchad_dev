@@ -48,7 +48,12 @@ class DeploymentContractTests(unittest.TestCase):
         """Represent the tested writable-prefix runtime without relabelling its SIF."""
         component = next(item for item in self.release["components"] if item["name"] == "opencode")
         self.assertEqual(component["disposition"], "configuration-owned")
-        self.assertEqual(component["commit"], "c0f406d5532e1751a1becca47389de157c03c2b6")
+        runtime = json.loads((ROOT / "deploy" / "opencode-runtime.json").read_text(encoding="utf-8"))
+        self.assertEqual(component["commit"], runtime["opencode"]["source_commit"])
+        controls = next(item for item in self.release["components"] if item["name"] == "opencode-project-reload")
+        self.assertEqual(controls["commit"], runtime["controls"]["source_commit"])
+        self.assertEqual(runtime["opencode"]["url"],
+                         f"https://github.com/krafczyk/opencode/releases/download/v{runtime['version']}/opencode-ai-{runtime['version']}-linux-x64.tgz")
         self.assertEqual(self.release["artifacts"]["nvim-image"], [{
             "architecture": "x86_64", "sha256": "0443a4be2062ffaf281930edbc6c767a5d01c94094052ee4f3ea56a93407e4a3",
             "source_revision": "6fcffc71925143efc3875fea446b325d67c1426e",
