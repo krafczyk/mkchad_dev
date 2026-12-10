@@ -121,7 +121,7 @@
       "name": "opencode-project-reload",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/opencode-project-reload.git",
-      "commit": "46c06644eae3fdb43f410923bf6ad61208809691"
+      "commit": "aada22b1e37168895fc004cb789dd1c5ed6caebe"
     },
     {
       "name": "compound-engineering",

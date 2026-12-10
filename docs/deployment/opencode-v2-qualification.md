@@ -25,10 +25,10 @@ helper agree. The configuration checkout is still applied independently.
 | Container recipes / host launchers | `8270f69ee91e4e342e2384bfcf1431086a13e959`, `mkchad-v1-2` |
 | Nested container-tools | `281a1e64e48d656e7c82a6ca0281d4eedba1d16c`, `mkchad-v1`; shared by image recipes and host source |
 | Editor | `52d848181a8b1fd9f57500666651b26184250dfc`, `mkchad-v1-2`; also selected in MkChad's Lazy specification |
-| Direct TUI controls | `46c06644eae3fdb43f410923bf6ad61208809691`, published `mkchad-v1-2`; rebuilt version-set identity |
+| Direct TUI controls | `aada22b1e37168895fc004cb789dd1c5ed6caebe`, published `mkchad-v1-2`; CI/bootstrap fix, runtime identity unchanged |
 | Usage plugin | npm `opencode-codex-usage@2.2.2`, reviewed exact version; integrity unchanged |
 | Database utility | `48fe2862579b95ec4eaabaa3333658bfaec69ac7`, `mkchad-v1-2` |
-| Configuration | `74620722c55877cc15f81c290853e8b7d45baade`, `mkchad-v1-2`; CE pin above, materialization tools `b02a3583fa2804be08970219d5873b91337e2c56` |
+| Configuration | `a441802a50f2a9248f9b5d2a627a5b5c0009cfd3`, `mkchad-v1-2`; CE pin above, materialization tools `b02a3583fa2804be08970219d5873b91337e2c56` |
 | Commander | `b45e7ef5936f641b78f72a2970b7d541b0314c96`, published `mkchad-v1-2` parent gitlink |
 
 Both downloaded release archives matched `SHA256SUMS` and GitHub asset
@@ -70,7 +70,7 @@ Subsequent qualification found that published `2.5.1-mkchad.1` lacks the
 follow-up source adds the `2.5.1` fixture baseline and checks the actual
 neighboring source version before testing.
 
-The parent controls gitlink records plugin commit `46c0664`; its full
+The parent controls gitlink records plugin commit `aada22b`; its full
 qualification evidence is in
 [`opencode-project-reload/docs/v251-qualification.md`](../../opencode-project-reload/docs/v251-qualification.md).
 All five actions passed against the real compiled x64 candidate with preserved
@@ -173,6 +173,41 @@ to bypass the operator cutover gates:
 No new SIF, ARM64 control-parity, GPU or physical-touch qualification is claimed.
 No production install, migration, configuration application or restart occurred.
 
+### Clean-checkout CI correction
+
+The adapter's first pushed 2.5.1 CI run
+[`48608773285`](https://github.com/krafczyk/opencode-project-reload/actions/runs/48608773285)
+failed before tests: its legacy workflow never provisioned the neighboring native
+host required by `tsconfig.json`, still used Bun 1.2.22 and retained a v1 matrix.
+The earlier adapter commit already had the same CI failure. Local qualification
+had also reused a prepared adapter dependency tree containing undeclared Solid,
+so the prior readiness checks did not establish clean-checkout CI readiness.
+
+Adapter `aada22b` provisions the exact qualified host as a sibling, verifies its
+source and Bun 1.4.4 identity, installs both frozen dependency sets without
+lifecycle scripts and runs the 2.5.1 fixtures under isolated startup roots.
+The fixture's Solid import explicitly resolves the owning TUI dependency rather
+than relying on accidental hoisting or an undeclared adapter package.
+Fresh typecheck reproductions failed first without the host, then without Solid;
+the focused declaration regression fails before the mapping and passes after it.
+
+Independent clean clones passed typecheck, 38 unit/package cases, all 12 native
+fixtures, exact-byte reproducibility, package checks and the high-severity audit.
+The complete hosted
+[`48613805799` CI run](https://github.com/krafczyk/opencode-project-reload/actions/runs/48613805799)
+passed every step at `aada22b`, with no skipped steps. The matching helper and
+parent source pins were updated; four configuration and four helper tests,
+19 focused runtime tests, exact committed package preparation and real
+source/artifact admission passed.
+Receipts use `runs/reload-ci-*` in the v251 task directory.
+
+All four committed controls runtime-package inputs, including `dist/tui.js`, are
+unchanged from qualified `46c0664`; its entry digest remains
+`43f637ca62c164c7a26cd7b737e70dd7f1acbe79c2a3a22dfb7debec518d8544`.
+No new executable release, installed-control smoke or broad OpenCode/deployment
+suite was needed for this CI/path-mapping-only correction; the previously
+recorded `.2` runtime and deployment evidence retains its original scope.
+
 ## Historical source and artifact identities
 
 The initial host trial used the following runtime identities. These records do
@@ -194,7 +229,7 @@ The historical controls archive was prepared from those committed runtime-only
 files by the then-selected `config_files/scripts/prepare_opencode_v2_controls.py`;
 it was not rebuilt or fetched through compiled OpenCode's failing Git-preparation
 path. Its archive receipt binds its bytes to that reviewed built entry; the
-current helper now selects `46c0664` instead.
+current helper now selects `aada22b` instead.
 
 ## Historical evidence and limits
 

@@ -30,7 +30,8 @@ source revisions; update the matching artifact selection before using it.
 
 The current source selection is OpenCode `2.5.1-mkchad.2` at
 `52b6903f6f9fdad824f2ff16c033b2c69051aabf`, paired with CE `ecb9aad2`
-and direct controls `46c0664`. Runtime archive/binary hashes and the controls
+and direct controls `aada22b` (CI/bootstrap correction; runtime bytes unchanged).
+Runtime archive/binary hashes and the controls
 preparation helper select the same qualified artifacts.
 The parent remains on `mkchad-v1-2`; OpenCode's branch hint intentionally follows
 the published `mkchad-2.5.1` release branch, CE follows `mkchad`, and Commander
