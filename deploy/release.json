@@ -127,7 +127,7 @@
       "name": "compound-engineering",
       "disposition": "configuration-owned",
       "repository": "git@github.com:krafczyk/compound-engineering-plugin.git",
-      "commit": "eb1725c769469e031ed140c054da3b1236dd530c"
+      "commit": "ecb9aad26917ea62af17c3f4eac81996a214e417"
     }
   ],
   "artifacts": {
