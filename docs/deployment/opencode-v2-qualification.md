@@ -12,10 +12,12 @@ checkout. Image installer actions retain that original build identity.
 
 ## Current source selection (2026-12-10)
 
-After fetching the fork remotes, `mkchad-v1-2` selects the following branch
-tips or exact published runtime release. `deploy/release.json`, the parent
-gitlinks, `deploy/opencode-runtime.json` and the tracked Schumann plugin pin
-agree. The configuration checkout is still applied independently.
+The pre-fix deployment selection on `mkchad-v1-2` uses the following source
+pins and published runtime release. `deploy/release.json`,
+`deploy/opencode-runtime.json` and the tracked Schumann plugin pin retain that
+selection. The parent controls gitlink now records the separately qualified
+candidate described below; it is not a deployment-pin update. The configuration
+checkout is still applied independently.
 
 | Component | Selected source / version |
 | --- | --- |
@@ -60,6 +62,34 @@ builder gate and release source-selection checks, container tooling/candidate
 checks, the isolated materialization suite, four source-configuration tests and
 four controls preparation tests. Read-only source admission also confirmed all
 eight component HEADs, the CE/Lazy pins, controls hashes and runtime selection.
+
+## Pending native TUI controls update
+
+Subsequent qualification found that published `2.5.1-mkchad.1` lacks the
+`Context.mkchad.captureSession` interface required by the external
+`opencode-project-reload` adapter. OpenCode source fix `52b6903f6f` on
+`mkchad-2.5.1` restores it through the shared native plugin host. The adapter's
+follow-up source adds the `2.5.1` fixture baseline and checks the actual
+neighboring source version before testing.
+
+The parent controls gitlink records plugin commit `46c0664`; its full
+qualification evidence is in
+[`opencode-project-reload/docs/v251-qualification.md`](../../opencode-project-reload/docs/v251-qualification.md).
+All five actions passed against the real compiled x64 candidate with preserved
+original history, one expected directory marker, an unchanged unrelated Session,
+zero additional provider calls and owned teardown.
+
+This local candidate is not included in the deployment pins above. A corrected
+runtime must be explicitly published before updating its source/archive/binary
+pins and the matching controls/configuration helper selections together.
+Neither a successful local build nor an updated plugin engine declaration
+makes the existing `.1` executable compatible. Its tag and artifact remain
+unchanged.
+
+Until those selections move together, developer runtime source admission
+intentionally fails closed because the controls checkout differs from the
+recorded runtime source. Use a checkout of the recorded pre-fix deployment for
+reproduction of that selection; do not bypass the source or digest checks.
 
 ## Historical source and artifact identities
 
