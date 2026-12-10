@@ -63,7 +63,7 @@ checks, the isolated materialization suite, four source-configuration tests and
 four controls preparation tests. Read-only source admission also confirmed all
 eight component HEADs, the CE/Lazy pins, controls hashes and runtime selection.
 
-## Pending native TUI controls update
+## Published native TUI controls fix; selection pending
 
 Subsequent qualification found that published `2.5.1-mkchad.1` lacks the
 `Context.mkchad.captureSession` interface required by the external
@@ -79,12 +79,52 @@ All five actions passed against the real compiled x64 candidate with preserved
 original history, one expected directory marker, an unchanged unrelated Session,
 zero additional provider calls and owned teardown.
 
-This local candidate is not included in the deployment pins above. A corrected
-runtime must be explicitly published before updating its source/archive/binary
-pins and the matching controls/configuration helper selections together.
-Neither a successful local build nor an updated plugin engine declaration
-makes the existing `.1` executable compatible. Its tag and artifact remain
-unchanged.
+The operator subsequently authorized publication of
+[`2.5.1-mkchad.2`](https://github.com/krafczyk/opencode/releases/tag/v2.5.1-mkchad.2).
+Annotated tag object `89920628b7ca9f252ce1059eccfdf280dd940608` peels to
+`52b6903f6f9fdad824f2ff16c033b2c69051aabf`. Release `477059348` is published
+with `immutable: true`; the `.1` tag and all three asset digests are unchanged.
+[Workflow 48606280100](https://github.com/krafczyk/opencode/actions/runs/48606280100)
+passed source validation, both native architecture builds, offline npm installs,
+version/updater smoke checks and the complete draft/publication/checksum gates.
+The existing environment approval and immutability protections were retained.
+
+Independent downloads confirmed the exact two packages plus `SHA256SUMS`, both
+GitHub asset digests, package contents/versions, ELF architectures, manifest
+binary digests and pinned Bun 1.4.4 metadata:
+
+| Published `.2` artifact | SHA-256 |
+| --- | --- |
+| x64 tarball | `ada2548a66150ba6f4637b3dde3e325e1eb9987115a3f2d634af9af27e8ee012` |
+| x64 binary | `07e0c3f533bc256b60da3985128e960ac3d6cc45f3fbba632235e7fd78f6f9e4` |
+| ARM64 tarball | `5cd11caf5eabce03a3c879c9a9b3b4e030849010a7eded88e7b84750e9af1292` |
+| ARM64 binary | `42db4c185de53303da8abd625697dcb2a8de2aba34be345a81d111cfc43fb057` |
+
+The downloaded x64 tarball was then installed offline with lifecycle scripts
+disabled in a fresh isolated fixture. Its installed digest and
+`opencode v2.5.1-mkchad.2` matched. Four managed-upgrade variants refused;
+authenticated embedded HTML and its JavaScript asset returned HTTP 200.
+The actual published server and PTY TUI repeated all five controls with the
+byte-identical adapter from `46c0664`. Every original message was preserved,
+only one expected `location-switched` marker was added, the unrelated Session
+was unchanged, the shared server survived and controls added zero provider calls.
+Owned teardown completed with no remaining child handles.
+
+Public artifact/workflow receipts are retained under
+`/data1/matthew/mkchad-v1-v2/v251/build/published-mkchad2/`; the installed
+qualification receipt is `runs/publish2-installed-controls/command.json` in
+the v251 task directory. The focused packaging/workflow source group also
+passed 21 tests with its historical-version installed opt-in skipped; the
+dedicated `.2` installed run above supplies current executable evidence.
+No unchanged broad source suite was repeated for this tag-only publication.
+Native ARM64 build/version/updater smoke does not establish five-control ARM64
+runtime parity; no physical touch or real-provider qualification is claimed.
+
+Publication does not select deployment or mutate live state. The runtime,
+release and configuration-helper pins above remain on the pre-fix selection.
+A separate selection update must advance the source/archive/binary pins and
+matching controls/configuration helper together. The published `.1` executable
+remains incompatible; no metadata change relabels it as fixed.
 
 Until those selections move together, developer runtime source admission
 intentionally fails closed because the controls checkout differs from the
