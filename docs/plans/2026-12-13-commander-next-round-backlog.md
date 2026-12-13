@@ -55,3 +55,92 @@ the working mesh, as confirmed by the operator.
   healthy, and fresh-terminal behavior. Verify the reported graph's entry.
 - Avoid unannounced target changes, implicit SSH logins, or replayed mutations;
   usability improvements must preserve clear target selection and safe failure.
+
+## 4. Optional two-way control peering over one SSH connection
+
+- Allow an explicit `node add` option to establish both logical control
+  directions during the original authenticated SSH setup. The option's spelling
+  is not chosen yet.
+- Use the same SSH transport for forward and reverse private control paths,
+  subject to supported OpenSSH features and site forwarding policy; do not
+  require a second SSH authentication merely to establish reverse control.
+- Verify both actual server identities and serving generations before publishing
+  either direction. Never expose the local-only helper endpoint.
+- Track two logical peer directions separately from the single underlying
+  transport and its owner. Report shared failure/lifetime dependencies and
+  preserve unrelated claims when one direction is released.
+- Associate permission information with each logical connection/direction.
+  The agreed default is to allow requests from other authorized nodes in the
+  mesh, with an option to restrict that network/relayed access per connection.
+  This does not authorize arbitrary hosts or remove authentication.
+- Distinguish control access, relay permission, and session-execution permission
+  in the policy/capability model. A reverse control path is not automatically
+  a reverse SSH login or permission to execute a shell.
+- Test both-direction discovery and hello, policy refusal, partial setup,
+  concurrent setup, connection loss, and scoped teardown without duplicate
+  transports or unintended additional authentication.
+
+## 5. Coherent discovery of the unique managed server and its sockets
+
+- Make `node add`, `node start`, local client hello, peer hello, and entry
+  location agree on the canonical managed server for an actual OS node/account.
+- Reconcile normal configuration, detached-policy runtime, bootstrap-generated
+  settings, and locator hints so callers do not need to discover socket paths
+  manually or accidentally select a second managed slot.
+- Preserve deliberate explicit runtime overrides; do not silently redirect an
+  explicit selection or confuse a saved named entry with the local server.
+- Keep runtime sockets node-local even with shared homes. An SSH alias, DNS
+  destination, forwarded socket, and actual ServerKey are distinct.
+- Treat recorded locations as hints: verify the protected live endpoint, full
+  ServerKey, and generation. Do not scan arbitrary sockets, adopt stale
+  resources, or unlink conflicting endpoints to make discovery succeed.
+- Test local and peer access to the same generation across fresh shells,
+  policy/XDG differences, generated configurations, shared-home nodes, stale
+  hints, and concurrent startup. Coordinate this work with item 3's selection UX.
+
+## 6. Simplified shell interface
+
+Proposed interface:
+
+```sh
+mkchad-commander shell mahler
+```
+
+- Resolve a node through the selected mesh and present a simple interface over
+  the existing session machinery, rather than requiring hand-written target
+  configuration or raw socket selection for the normal managed-node case.
+- Preserve target/account verification, connection permissions, PTY behavior,
+  terminal restoration, resize, exit status, and no replay after uncertain
+  execution.
+- Prefer eligible existing Commander-owned connections using item 7's reuse
+  contract. Clearly explain an unavailable or disallowed session.
+- Preserve the requested X11 behavior; do not silently disable forwarding or
+  use another requester's/master's display to achieve connection reuse.
+- Initial scope is a simple shell interface and direct eligible-master reuse.
+  Relayed and reverse shell execution remain separate follow-on work; item 4's
+  two-way control alone must not advertise those session capabilities.
+
+## 7. Reuse Commander-owned masters for subsequent sessions
+
+- Make managed connection selection and retention defaults explicit when
+  `node add` establishes a connection. Record which session/forwarding
+  capabilities that authenticated connection can actually provide.
+- Commander session commands should prefer an eligible existing managed
+  ControlMaster instead of opening a fresh SSH connection. This does not
+  require rewriting global SSH configuration or redirecting unrelated `ssh`
+  invocations.
+- Bind reuse to the verified owner, actual destination/account, direction,
+  connection instance, and relevant server generation and permissions, not
+  merely a matching alias or a control-socket pathname.
+- An eligible reused shell must perform zero new SSH authentications.
+  If the master disappears or becomes unsuitable, report that fact rather
+  than silently falling back to a new login. Authentication/reconnection must
+  remain an explicit operation.
+- Closing one shell must not tear down the shared master or unrelated sessions
+  and forwards; connection lifetime and claim ownership remain separate.
+- Keep display eligibility separate from transport reuse. OpenSSH multiplexing
+  inherits the master's display context, so X11 reuse needs requester-specific
+  proof rather than an assumption based on a healthy master.
+- Test multiple shells, master loss/replacement, account or permission mismatch,
+  unsupported capabilities, terminal loss, and zero-authentication reuse with
+  unrelated traffic preserved.
