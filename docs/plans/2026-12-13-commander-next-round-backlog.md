@@ -34,3 +34,24 @@ mkchad-commander node version mahler --json
 - Preserve coverage, failure-path checks, isolation, and safety assertions.
   Do not make the suite appear faster by silently skipping tests or weakening
   verification.
+
+## 3. Make local-versus-named-entry selection understandable
+
+Observed on Mahler: `node add matthew@schumann --alias schumann` successfully
+created a verified peer through Mahler's local server. A subsequent
+`client mesh graph` instead selected the saved default entry `schumann` and
+reported it offline. Explicitly selecting Mahler's local control socket exposed
+the working mesh, as confirmed by the operator.
+
+- Treat this as a usability issue, not a failed node add or broken mesh.
+- Make it clear which entry/server a command selects, why it selects it, and
+  how that differs from the local origin used by `node add`.
+- Provide understandable diagnostics and recovery guidance when an offline
+  saved entry masks an otherwise healthy local mesh.
+- Explore selection visibility, default-selection behavior, and a convenient
+  explicit local selection that does not require finding a socket path.
+  **The right approach remains undecided; no interface or policy is chosen yet.**
+- Cover a healthy local mesh with an offline saved default, both entry paths
+  healthy, and fresh-terminal behavior. Verify the reported graph's entry.
+- Avoid unannounced target changes, implicit SSH logins, or replayed mutations;
+  usability improvements must preserve clear target selection and safe failure.
