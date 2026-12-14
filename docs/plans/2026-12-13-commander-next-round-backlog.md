@@ -1,7 +1,22 @@
 # Commander: next implementation round
 
-Status: backlog only; implementation has not started. This records the agreed
-changes, not an implementation-ready plan.
+Status: incorporated into the [canonical implementation plan](2026-12-06-001-feat-commander-mesh-implementation-plan.md)
+on 2026-12-14. Retained as the historical record of the agreed changes, not a
+second implementation specification. This planning update does not start implementation.
+
+| Backlog item | Canonical requirements | Implementation units |
+|---|---|---|
+| 1. Running-node version | R13 | U14 |
+| 2. Test efficiency | R14 | U17 |
+| 3. Entry-selection clarity | R15 | U16 |
+| 4. Two-way control and permissions | R16–R17 | U18–U19 |
+| 5. Canonical managed slot | R18 | U15 |
+| 6. Simple shell | R19 | U21, using U20 |
+| 7. Owned-master reuse | R20 | U20 |
+
+Unchosen interface spellings below reflect the discussion at capture time.
+The canonical plan now proposes additive `--local-entry` selection and
+`node add --two-way`; it preserves the existing default-entry policy.
 
 ## 1. Query a mesh node's running server version
 

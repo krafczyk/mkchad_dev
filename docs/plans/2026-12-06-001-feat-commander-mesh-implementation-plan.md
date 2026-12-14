@@ -1,7 +1,8 @@
 ---
 title: Implement Commander’s per-user SSH manager and server mesh
 date: 2026-12-06
-updated: 2026-12-08
+updated: 2026-12-14
+deepened: 2026-12-14
 type: feat
 artifact_contract: ce-unified-plan/v1
 artifact_readiness: implementation-ready
@@ -17,6 +18,12 @@ execution: code
 Deliver the [server/client pseudocode](mkchad-commander-server-client-pseudocode.md) as independently usable increments. **First release:** on one machine, list the operator’s SSH activity, explain the evidence for each row, and safely end a selected connection. **Full release:** from a laptop, inspect another node, connect two remote endpoints, or enter a shell or tmux session with the requested display. A site-supported headnode can rotate its serving process without dropping an authenticated stream.
 
 The pseudocode governs behavior; [STRATEGY.md](../../STRATEGY.md) provides context. The [October roadmap](2026-08-04-001-feat-mkchad-commander-existing-worker-connection-plan.md) is history wherever it conflicts. Target repository: `mkchad-commander`. Source, test and packaging paths below are relative to that child. This document lives in the parent on `mkchad-v1-2`.
+
+**Next-round execution scope:** U14–U21 against Commander 0.7.0. Do not restart U1–U13: they retain the full-release roadmap and constraints. The [seven-item backlog](2026-12-13-commander-next-round-backlog.md) authorizes the additions below, not removal of earlier commitments.
+
+This round delivers running-node version queries, clearer entry selection, canonical managed-slot discovery, measured test efficiency, directional permissions, optional two-way control, and simple shells through eligible requester-local owned masters. New TCP pairing, rotation, reverse/relayed shells, ProxyJump execution and arbitrary command relay remain outside this round.
+
+Execution and resource-intensive verification remain serial in the child repository. Wrong-target execution, unintended authentication, bypassed restrictions, unrelated-resource cleanup or an unverified reused channel blocks the affected capability. No deployment, push or PR is implied.
 
 ---
 
@@ -43,6 +50,26 @@ A healthy SSH process, a working forward, and a route that will display windows 
 | R11 | Distribute Commander for Linux as **one package** containing same-release x86-64 and AArch64 executables and one architecture-selecting launch script. A shared-home install exposes the same command on both hosts. | Operator clarification; C4–C5 |
 | R12 | A new SSH login uses the initiating user's normal OpenSSH host, identity, agent and host-key settings. Allow Commander-wide defaults, per-operation settings and repeatable one-invocation overrides on that origin. Explain incompatible settings before login. | Schumann ↔ Mahler disk-key walkthrough; C6 |
 
+#### Observation and operator selection
+
+| ID | Deliverable | Source anchor |
+|---|---|---|
+| R13 | `node version NODE [--json]` reports the running target's release and identity through existing verified direct or relayed links, without login, activation or CLI-version fallback. | [Backlog §1](2026-12-13-commander-next-round-backlog.md#1-query-a-mesh-nodes-running-server-version) |
+| R14 | Reduce measured suite runtime beyond observed measurement noise while preserving coverage, failure assertions and isolation. | [Backlog §2](2026-12-13-commander-next-round-backlog.md#2-improve-test-suite-efficiency-and-runtime) |
+| R15 | Explain entry selection and provide convenient explicit local selection without changing saved-default precedence or silently failing over. | [Backlog §3](2026-12-13-commander-next-round-backlog.md#3-make-local-versus-named-entry-selection-understandable) |
+
+#### Managed connections and sessions
+
+| ID | Deliverable | Source anchor |
+|---|---|---|
+| R16 | Optional `node add` mode establishes two independently verified logical control directions over one owned SSH transport and one authentication exchange. | [Backlog §4](2026-12-13-commander-next-round-backlog.md#4-optional-two-way-control-peering-over-one-ssh-connection) |
+| R17 | Each direction carries enforceable control, network/onward-relay and session permissions. Other authorized mesh nodes are allowed by default; control reachability alone never grants shell execution. | [Backlog §4](2026-12-13-commander-next-round-backlog.md#4-optional-two-way-control-peering-over-one-ssh-connection) |
+| R18 | Startup, add, local/peer hello and entry location agree on one canonical node/account managed slot while preserving explicit overrides and identity pins. | [Backlog §5](2026-12-13-commander-next-round-backlog.md#5-coherent-discovery-of-the-unique-managed-server-and-its-sockets) |
+| R19 | `shell NODE` opens a verified direct managed shell without handwritten session-target configuration; unavailable transport or authority produces explicit refusal. | [Backlog §6](2026-12-13-commander-next-round-backlog.md#6-simplified-shell-interface) |
+| R20 | Managed sessions prefer eligible Commander-owned direct masters, use zero new authentications and retain separate session/control lifetimes. Failed reuse never triggers fresh login or a display downgrade. | [Backlog §7](2026-12-13-commander-next-round-backlog.md#7-reuse-commander-owned-masters-for-subsequent-sessions) |
+
+**Product Contract preservation:** R1–R12 unchanged; R13–R20 added from the agreed backlog. Preserve independent install/start, one static Linux archive with both payloads, and Python 3.6 compatibility.
+
 **Boundaries:** Two roles only. Installation is opt-in for the single destination of `node add` or `node install`. Discovery never installs, starts, upgrades or restarts software. No fleet rollout, worker registry, Slurm allocation management, clipboard bridge or migration of running X applications. Existing tmux snapshot/restore remains supported independently. Both Linux architectures are required for a Commander distribution; native qualification is distinct from cross-compilation. The editor/container distribution and Termux are outside this change. The named sites are examples, not dependencies for automated tests.
 
 ---
@@ -51,7 +78,9 @@ A healthy SSH process, a working forward, and a route that will display windows 
 
 ### Baseline and technical decisions
 
-`src/main.rs` dispatches the existing commands; `src/lib.rs` contains `Commander`, `Runner`, `ProcReader`, bounded subprocess handling, schema checks and fake-backed tests. `Cargo.toml` is Rust 2024 with libc, serde and serde_json. `install.sh` installs one executable. Keep one binary with client, serve and fixed helper entry points. Introduce separate modules behind those entry points rather than turning the tmux capture runner into a network daemon. Reuse its injection pattern, not its finite-output buffering for terminal streams.
+The next-round baseline is Commander 0.7.0: protected Unix peers, typed discovery/mutations, attended add, detached installed-only start, named entries, normal origin SSH settings and fresh pinned-helper sessions. These seams do not establish completion of every historical U1–U13 goal. In particular, encrypted TCP pairing, general computed-route execution/automatic reconnect, relayed sessions/X11 and rotation remain unfinished full-release work.
+
+`src/main.rs` dispatches commands, `src/config.rs` resolves settings, and `src/server/mod.rs` owns the single-threaded bounded control loop. Keep Rust 2024 with the existing libc/serde stack and one binary with client, serve and fixed-helper entry points. Reuse `src/lib.rs` injection patterns, not finite-output buffering for terminal streams. Distribution now uses the two-payload package and launcher described by U11.
 
 - KTD1. **Local facts, client graph** (session-settled: user-directed — chosen over server gossip so each server answers only for itself). Key an authenticated logical server by reported node, actual listening endpoint and OS user; never use the caller’s ephemeral forwarded endpoint. Bind activity tokens separately to a process instance and issuing server lifetime.
 - KTD2. **Unix first, explicit TCP pairing** (session-settled: user-approved — chosen over a password file so a fresh authorized SSH helper call can repair a lost hop). Keep a local-only helper socket even at a TCP site. Specify a vetted mutually authenticated secure channel before enabling TCP. Concrete implementation target: ephemeral per-direction client keypair and destination certificate pin provisioned by helper over verified SSH; destination stores public verifier, origin holds private credential and server pin in RAM. This realizes the pseudocode’s random per-peer credential without a bearer password on the wire. No general CA trust, unauthenticated requests, argv secrets or custom cryptography. Prove static-link and fork compatibility of the selected library before advertising the capability.
@@ -104,11 +133,158 @@ flowchart TB
 
 **Capability matrix:** Unix/Unix private control uses OS account + verified SSH; TCP at either end requires KTD2; local-only pairing listener is never a forwarding target. Session X11-on requires a matching display or a fresh end-to-end transport; X11-off is per session; service-only traffic needs neither PTY nor display. Unavailable capabilities produce specific outcomes, never weaker access.
 
+### Next-round decisions
+
+- KTD9. **Authorized mesh access defaults to allowed, with directional opt-out** (session-settled: user-directed — chosen over always direct-neighbor-only access: other authorized nodes should normally be able to use a connection, with a per-connection restriction). Keep control, onward use and session execution separate.
+- KTD10. **Two-way control now; direct owned-master sessions only** (session-settled: user-approved — chosen over reverse/relayed shells this round: reverse control creates neither reverse SSH authentication nor a requester-local session transport). Optional two-way setup uses the original authentication; fresh sessions remain explicitly separate.
+- KTD11. **One canonical managed slot, not socket search.** Reconcile Rust resolution, bootstrap and read-only location so differing detached/login environments do not create another server. Explicit selections stay authoritative; hints never repin a ServerKey.
+- KTD12. **Add explicit local selection without changing defaults.** Use `--local-entry` on entry-aware operations, avoiding collision with shutdown's `--local` target selector. This spelling is a planning choice, not user-settled policy.
+- KTD13. **Qualify the actual reused channel.** A pathname, alias, process match or successful mux check is insufficient. Prove session-channel binding and no fallback with documented OpenSSH interfaces before enabling reuse; no private mux protocol.
+- KTD14. **Measure before optimizing fixtures.** Prefer efficient setup and bounded readiness over shortened safety budgets or omitted cases. Require a repeatable gain larger than measurement noise.
+
+### Entry selection and canonical location
+
+Directional sketches below describe boundaries, not mandated implementation signatures.
+
+```text
+explicit local OR explicit named entry OR saved default OR local default
+  → locate selected endpoint → protected identity/generation proof → operation
+  → failure stays with that selection; no alternate-entry fallback
+```
+
+| Selector state | Selection and behavior |
+|---|---|
+| `--entry NAME` | That saved entry; offline remains offline. |
+| `--local-entry` | Requester-local canonical managed slot; ignore saved defaults. |
+| Existing explicit socket/config/profile | Preserve explicit local semantics; compatible with `--local-entry`. |
+| No selector, saved default exists | Saved default, never a healthy-local fallback. |
+| No selector or saved default | Existing local default. |
+| Named plus local selectors, or contradictory local selectors | Refuse before discovery/mutation. |
+
+`node add`, install/start and local helpers retain local-origin selection. Existing configured fresh-session operations retain requester-local authority. `node shutdown --local` still targets the selected entry itself; combine with `--local-entry` to target the requester-local server. `node version` and new `shell` use the entry-aware resolver.
+
+Human diagnostics state the selection source and selected entry, distinguishing them from the target node. JSON carries bounded selection metadata without prose on stdout. Do not expose selected socket/mux/ingress lookup paths; preserve canonical ServerKey fields in established schemas. On offline defaults, offer explicit local selection or explicit `entry connect NAME`, never perform either automatically.
+
+Canonical managed-slot precedence: deliberate explicit endpoint/runtime/profile → applicable normal server settings → detached-policy runtime → XDG runtime. At the selected runtime, recognize only the sole supported generated managed configuration when no applicable normal server configuration governs it. Node-scoped locator hints may locate a nondefault running slot but cannot override explicit selection or resolve conflicting live slots by guessing.
+
+Apply this contract in `src/config.rs`, `src/server/start.rs`, `src/ssh/bootstrap_target.py` and `src/ssh/entry_locator.py`, with a shared Rust/Python fixture corpus. Location remains read-only; activation remains explicit. Stale hints, ambiguity and conflicts produce bounded diagnostics, not socket scans, unlinking or another server. Actual OS node, canonical endpoint, UID and username define ServerKey—not alias, forwarded endpoint or PID. Explicit alternate slots remain possible, and endpoint changes never rewrite contact pins.
+
+### Directional admission and policy
+
+The existing relay drops the traversed path prefix. Neither request JSON nor Unix peer credentials authenticate the original mesh requester.
+
+```text
+protected local admission ────────────┐
+private direction-specific ingress ──┴→ server-owned ingress context
+  → operation-class check → local handler OR outgoing-edge check
+  → exact verified next-hop record
+```
+
+For new managed restricted/two-way directions, bind private ingress listeners to the verified neighbor, attempt and both generations. An ingress is an admission label under trusted same-account/cooperative-neighbor assumptions, not a cryptographic original-requester credential. Never forward the helper or local session-admission endpoint.
+
+Before onward dispatch, distinguish locally admitted work from peer-admitted work. A network-disabled outgoing edge rejects peer-admitted use even when wire fields claim local origin or shorten the path. Check corresponding receiving policy too; discovery filtering is not enforcement.
+
+Shared/legacy `control.sock` traffic is not automatically local: same UID is insufficient. Require positive same-stream requester-locality proof for local exemptions; forwarded or unknown admission cannot use that exemption on a restricted edge. Preserve ordinary legacy behavior only where it cannot bypass a new restriction.
+
+| Operation class | Required checks |
+|---|---|
+| Hello/capability negotiation | Minimal bounded negotiation only; no unrestricted operational facts. |
+| Version/details/activity reads | Direction control-read grant plus existing origin/evidence checks. |
+| Activity end/shutdown | Control-mutation grant plus exact generation/selection/replay rules. |
+| Onward control relay | Operation grant and network/onward permission at each affected direction. |
+| Forward prepare/open/join | Control admission, applicable onward permission and existing named-service/data-rule authorization. |
+| Exact existing claim status/release | Bounded attributable cleanup remains possible; no new acquisition. |
+| Managed session admission | Requester-local proof, direct session grant, exact owner/channel/helper proof; no peer/reverse session dispatch. |
+
+Control read, mutation, network/onward use and session execution are independent dimensions. Network access defaults to allow for authorized peers; preserve existing grants for other classes rather than enabling arbitrary execution. New attended managed add may establish a local direct-session grant only with a verified fixed-helper receipt. Legacy configuration-only/advisory records do not gain executable authority.
+
+Policy is generation-fixed in this increment. File edits are pending until an explicit generation change; no dynamic reload RPC. Lost/withdrawn/expired directions admit no new work or renewals. Effective revocation blocks new admissions and uncommitted execution; recheck policy before commit. Exact cleanup cannot affect successor generations. Tightening policy does not retroactively undo a delivered mutation or kill/replay a committed shell; explicit lifecycle operations and transport loss have their own effects.
+
+**Trust limit:** enforce supported cooperative ingress/edge behavior, not authenticated end-to-end requester identity. A trusted neighbor can reoriginate a request as its own; this plan does not claim to prevent that. Strong origin-specific restrictions would require a separate delegation/authentication design.
+
+### Two-way setup, ownership and partial failure
+
+```text
+A physical SSH owner ═════ one authenticated transport ═════ B
+  local Unix forward → B private direction ingress
+  reverse Unix forward → A private direction ingress
+  A→B claim and policy                 B→A claim and policy
+```
+
+Prepare both ingresses, forward rules and registrations on the original attended setup. Verify full ServerKey/generation through both paths before publishing either. Reverse-forward/site refusal fails the requested two-way operation; never return hidden one-way success.
+
+```text
+selected → prepared → both directions proved → commit requested
+  → ready (both observed) OR partial/unknown OR failed/expired
+```
+
+Distributed publication cannot be atomic after a lost acknowledgement. Bind an idempotent commit to the attempt and both generations; use bounded provisional leases, owner-bound renewals and bounded read-only reconciliation. A lost commit reply may leave asymmetric visibility: report it, do not authenticate or acquire again. Expiry withdraws only attempt-owned claims.
+
+Provisional setup has a fixed terminal deadline: status, repeated commit and renewal cannot extend it indefinitely or resurrect expiry. Established direction lifetimes begin only after bilateral readiness; releasing one preserves the other's retention/renewal. Peer-health failure releases the affected logical claim rather than directly terminating a transport retained by other claims.
+
+Separate one physical owner from both logical directions and session/forward claims. Only that owner cancels exact attributable rules or cleans its owned process. The remote peer cannot signal the origin's SSH process. Release of one direction preserves the other and unrelated traffic. An independently healthy reverse edge is a conflict, not permission to replace it or call two transports one. Repeat setup is idempotent only for the same verified transaction. Uncertain cancellation retains unresolved state and blocks conflicting acquisition; no repeated cancellation or process escalation.
+
+### Direct session reuse and retention
+
+```text
+mesh target resolution → eligible requester-local owned direct record
+  → grant + exact live connection proof → qualified no-fallback channel
+  → digest-pinned helper identity/generation proof → explicit pre-exec commit
+  → PTY stream with per-session claim → claim/channel release
+```
+
+Bind admission to owner, destination/account, direction, live connection instance, relevant server generations and immutable helper digest. Retain a verified helper receipt from attended setup; aliases, cached versions and graph labels cannot provide authority. A remote named entry supplies visibility, never its master to the local terminal.
+
+Initial positive qualification is direct **`--no-x11`** reuse. X11 remains requested by default: plain shell refuses unless the selected channel proves requester-specific display continuity. Do not silently disable forwarding, use another display or call the explicit fresh-session API as fallback. Existing configured fresh sessions remain independently available.
+
+Control claims retain idle masters; each shell holds a separate session claim/channel. Closing one shell never sends master-wide exit or cancels another claim. If the last control claim ends while sessions remain, defer physical cleanup until their claims end without recreating the control edge. Cancellation before commit starts no user program; possible commit followed by loss reports unknown execution and is never replayed.
+
+### Compatibility, risks and deferred qualification
+
+Negotiate a fixed typed extension for version/policy/capability data. Preserve unsolicited legacy `Details`/relay shapes: existing decoders reject unknown fields. Required support must exist on intermediates as well as the target. Missing/unknown capability is unsupported, not permission; do not use version-string comparison as negotiation.
+
+Existing healthy legacy edges retain their documented legacy profile. Do not silently migrate endpoints, pins, permissions or master authority. Requested restrictions/two-way/reuse require new support end to end; never fall back to the shared unrestricted endpoint. Graphs distinguish denied, unsupported and unreachable without exposing private ingress or process authority.
+
+Execution-time gates:
+
+- **Actual reused-channel binding:** qualify documented OpenSSH session launch through master death/replacement races. A successful `-O check`, `ControlMaster=no` or `BatchMode=yes` does not prove zero authentication. The existing `tests/fixtures/u5_x11.py` no-fallback guard is a starting pattern, not full instance proof. Withhold execution if binding cannot be demonstrated; do not invent private mux APIs.
+- **Reverse forwards:** qualify scoped add/cancel and both endpoint hellos against the documented OpenSSH 10.0p2 origin/10.6p1 target profile and site policy. `ExitOnForwardFailure` proves setup, not destination readiness.
+- **Platform/runtime:** static cross-builds and older native evidence do not qualify new Python 3.6 paths, native ARM execution, MFA/NSS, cgroup lifetime or network-home behavior.
+- **Reused X11:** unknown master display context remains ineligible; graphical qualification needs active requester-specific selected-channel proof.
+
+These gates do not block independent version, selection, slot or timing work. Unsupported outcomes cannot satisfy the positive two-way/session goals. No blocking product question remains under the immediate-neighbor trust model; changing default entry precedence, terminating shells on policy change or adding remote-entry-owned execution is separate product work.
+
+Research grounding: reuse `src/server/version.rs` release validation, `src/server/relay.rs` typed queries/path suffixes, `src/client/discovery.rs` strict metadata, `src/client/entry.rs` selection, `src/server/peer.rs` ownership, and `src/client/session.rs`/`src/ssh/terminal.rs` framed pre-exec proof. The named-entry offline-default regression is intentional. No relevant `docs/solutions/` corpus exists. Official [OpenSSH client interfaces for OpenBSD 7.7 / OpenSSH 10.0](https://man.openbsd.org/OpenBSD-7.7/ssh.1), [ControlMaster display/fallback semantics](https://man.openbsd.org/ssh_config#ControlMaster), [stream-local server policy](https://man.openbsd.org/sshd_config#AllowStreamLocalForwarding), [SSH channel multiplexing](https://www.rfc-editor.org/rfc/rfc4254) and [Unix credentials](https://man7.org/linux/man-pages/man7/unix.7.html) establish limits, not runtime qualification.
+
 ---
 
 ## Implementation Units
 
 File lists name existing entry points or proposed files in the target repo. Each unit updates its public API documentation, README examples and tests with the behavior it adds. Build serially; dependencies below identify independent test boundaries, not concurrent build permission.
+
+| Unit | Title | Primary files | Dependencies |
+|---|---|---|---|
+| U1 | Local server/compatibility | `src/config.rs`, `src/protocol.rs`, `src/server/mod.rs` | None |
+| U2 | Activity/cancellation | `src/server/activity.rs`, `src/platform/linux_process.rs` | U1 |
+| U3 | Ownership/node facts | `src/ssh/transport.rs`, `src/server/facts.rs` | U1–U2 |
+| U4 | Peers/pairing | `src/server/peer.rs`, `src/server/pairing.rs` | U3 |
+| U5 | Graph/routes | `src/client/discovery.rs`, `src/client/routes.rs` | U2, U4 |
+| U6 | Forward transactions | `src/client/forward.rs`, `src/server/claims.rs` | U5 |
+| U7 | Sessions/UI | `src/client/session.rs`, `src/ssh/terminal.rs` | U5–U6 |
+| U8 | Rotation/recovery | `src/server/rotation.rs`, `src/server/recovery.rs` | U4, U6–U7 |
+| U9 | Attended add | `src/client/add.rs`, `src/ssh/bootstrap.rs` | U1, U3, Unix U4 |
+| U10 | Shutdown | `src/client/node.rs`, `src/server/shutdown.rs` | U1, control U5 |
+| U11 | Package/launcher | `install.sh`, `src/ssh/package.rs` | U9 |
+| U12 | Named entries | `src/client/entry.rs`, `src/ssh/entry_locator.py` | U4, U5, U9–U10 |
+| U13 | Origin SSH settings | `src/ssh/options.rs`, launch sites | Applicable earlier launch profiles |
+| U14 | Running-node version | `src/server/version.rs`, `src/server/relay.rs` | U15–U16 |
+| U15 | Canonical slot | `src/config.rs`, bootstrap/locator helpers | Existing add/start/entry |
+| U16 | Entry clarity | `src/client/entry.rs`, `src/client/node.rs` | U15 |
+| U17 | Test efficiency | Proposed `scripts/test_timing.py`, measured fixtures | Baseline first |
+| U18 | Directional policy | `src/server/mod.rs`, `src/server/peer.rs` | U15, U14 extension |
+| U19 | Two-way control | `src/client/add.rs`, `src/ssh/attended.rs` | U15, U18 |
+| U20 | Owned-master sessions | `src/client/session.rs`, `src/ssh/reuse.rs` | U15, U18 |
+| U21 | `shell NODE` | `src/main.rs`, `src/client/session.rs` | U16, U20 |
 
 ### U1. Local server and compatibility boundary — R1, R3
 
@@ -243,6 +419,178 @@ For example, a private `client.jsonc` can contain:
 
 **Acceptance:** Use disposable NSS homes, SSH config/Includes, known-hosts, keys and sshd fixtures, never operator credentials. Add `tests/ssh_options.rs`; extend `tests/{node_add,named_entry,sessions,ssh_transport,forward_chain,peer_pairing}.rs` and their native SSH fixtures. (1) Compare an ordinary fresh `ssh` login and Commander using the same alias, nonstandard port, disk key, empty agent and established host trust; also exercise a configured agent and ordered identities. Count exactly one cold authentication and zero on warm reuse. (2) Assert per-key precedence with 15/45/90-second timeouts, node profiles, another operation unaffected, repeated additive options, malformed/reserved options and literal session argv. (3) Unknown host prompts only where allowed; changed keys, legacy-store disagreement and changed ServerKey fail closed. (4) Required unsupported jumps, ambient forwards and conflicting mux options yield a named diagnostic, no fallback and zero unintended connections/listeners; retain exact process/peer proof on supported paths. (5) Distinct Schumann/Mahler settings apply only at their actual origin. Graph/status/shutdown perform zero config evaluations and zero SSH logins. Repeat the new named-entry walkthrough with **no preloaded agent** as the usability gate.
 
+### U14. Query a running mesh node's version — R13
+
+**Goal / requirements:** report the actual running target release through existing links (R13; backlog §1), preserving R4/R10 bounded discovery and entry selection.
+
+**Dependencies:** U15–U16; existing U5/U10 node resolution, not unfinished general route execution.
+
+**Files:** `src/main.rs`, `src/help.rs`, `src/client/node.rs`, `src/client/entry.rs`, `src/client/discovery.rs`, `src/server/version.rs`, `src/server/relay.rs`, `src/server/mod.rs`, `src/protocol.rs`; proposed `tests/node_version.rs`; extend `tests/local_control.rs`, `tests/mesh_routes.rs`, `tests/named_entry.rs`; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** add `node version NODE [--json]` with the shared entry resolver. Freeze an unambiguous target's ServerKey/generation and send a fixed read-only typed query. Reuse `server::version` release validation and `relay::Query`/`Metadata`, not generic operation forwarding. Return target identity, observed generation, running release and bounded selection metadata. Separate ambiguity, unreachable, unsupported, missing/invalid version and replacement outcomes.
+
+Introduce the negotiated typed extension without unsolicited changes to strict legacy response shapes. Check intermediate support too. No CLI/package-version substitution, ambient SSH config evaluation, login, start, install or reconnect.
+
+**Test scenarios:**
+1. **Happy:** direct and two-hop targets report deliberately different running/CLI versions; JSON identifies the queried server/generation.
+2. **Edge:** exact keys, duplicate aliases, offline contacts, oversized/terminal-unsafe release strings and generation changes return distinct bounded outcomes.
+3. **Failure:** old target/intermediate, missing version, truncated reply and failed route never activate or reconnect.
+4. **Integration:** explicit named entry, saved default and `--local-entry` select the expected graph. Fixture markers prove zero SSH/config evaluation/mutation; existing `server version` retains its selected-local-endpoint contract.
+
+**Verification:** focused `node_version` plus affected local/mesh/entry tests pass. A disposable relayed query reports the actual target release with zero new authentications. Human output is inert; JSON stdout is one parseable result.
+
+### U15. Reconcile canonical managed-slot discovery — R18
+
+**Goal / requirements:** all managed callers locate the same actual node/account slot (R18; backlog §5), preserving R1/R3/R8/R10 and KTD11.
+
+**Dependencies:** existing add/start/entry; capture U17 baseline before changing shared fixtures.
+
+**Files:** `src/config.rs`, `src/server/start.rs`, `src/server/locator.rs`, `src/client/start.rs`, `src/client/add.rs`, `src/client/entry.rs`, `src/ssh/bootstrap_target.py`, `src/ssh/node_start.py`, `src/ssh/entry_locator.py`; proposed `tests/managed_slot.rs`; extend `tests/node_start.rs`, `tests/node_add.rs`, `tests/local_control.rs`, `tests/named_entry.rs`, `tests/peer_pairing.rs`, `tests/fixtures/bootstrap_config.py`, `tests/fixtures/u9_ssh.py`, `tests/fixtures/u12_entry.py`; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** characterize Rust/bootstrap/locator precedence before changing it. Use one shared corpus to implement the Planning Contract's explicit/config/policy/XDG and sole-generated-config rules. Keep location separate from activation and named-entry selection. Verify live protected endpoints, full identity, generation and applicable API after location. Reuse `config::resolve`, detached runtime, selected-runtime startup lock, no-clobber inspection and post-bind locator publication.
+
+Stale/conflicting hints or configs produce diagnostics, not scanning, takeover, deletion or implicit startup. Explicit separate slots remain selected; changed endpoints never repin contacts.
+
+**Test scenarios:**
+1. **Happy:** add/start/local hello/peer hello/entry connect reach one generation across fresh login and detached shells with differing XDG values.
+2. **Edge:** settings, node overlays, generated config and explicit overrides follow the same precedence; shared-home nodes keep node-local endpoints.
+3. **Failure:** ambiguous generated configs, stale/future hints, absent endpoint, unsafe permissions, full-identity mismatch and changed pins refuse without unlinking or starting another slot.
+4. **Integration:** concurrent add/start reuse one generation; Rust/Python location agrees on the corpus. Explicit alternate slots remain isolated and unchanged.
+
+**Verification:** `managed_slot` characterization then affected startup/add/entry/peer targets pass. Native fixtures record matching hello identities and one generation without extra authentication. Report new Python 3.6/native ARM paths unqualified until actually exercised.
+
+### U16. Explain and explicitly select the entry — R15
+
+**Goal / requirements:** distinguish local origin from saved graph entry (R15; backlog §3), preserving R9/R10 offline-default refusal and KTD12.
+
+**Dependencies:** U15.
+
+**Files:** `src/main.rs`, `src/help.rs`, `src/client/entry.rs`, `src/client/mesh.rs`, `src/client/node.rs`; extend `tests/named_entry.rs`, `tests/node_shutdown.rs`, `tests/mesh_config.rs`, `tests/help.rs`; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** centralize `--local-entry` and structured selection description in `entry::options`, retaining `Live` guards and exact mutation target freezing. Preserve saved-default precedence and the regression `offline_default_never_falls_back_to_live_local_and_socket_overrides_it`. Add bounded selection JSON and escaped human guidance, never prose in JSON stdout.
+
+An offline default names its selection source and offers explicit local selection or explicit reconnect. Do not probe local health as fallback. Add output/help explains its local origin can differ from a later graph entry. Preserve shutdown's target-selector meaning and document `node shutdown --local --local-entry`.
+
+**Test scenarios:**
+1. **Happy:** both entries healthy, no saved default and fresh-terminal saved default show the actual entry and source.
+2. **Edge:** healthy local mesh/offline saved default fails visibly; `--local-entry` reaches local without changing the default.
+3. **Failure:** conflicting selectors, unknown names and changed owner/pin/generation refuse before mutation, login or retry.
+4. **Integration:** local add followed by remote-default failure explains the difference. Shutdown selector combinations dispatch once to the intended target. Selection metadata leaks no socket/mux/ingress lookup path.
+
+**Verification:** focused named-entry/shutdown/mesh-config/help tests pass, asserting selection source and graph entry, with zero unexpected login/reconnect/replay markers.
+
+### U17. Measure and improve suite efficiency — R14
+
+**Goal / requirements:** repeatable runtime improvement with unchanged coverage and safety checks (R14; backlog §2; KTD14).
+
+**Dependencies:** baseline capture precedes changes to shared fixtures; measured optimization can proceed independently afterward. One resource-intensive run at a time.
+
+**Files:** proposed `scripts/test_timing.py`, `tests/suite_timing.rs`; measured hotspots only in existing test targets/fixtures; `README.md`, `AGENTS.md`. Candidates include `tests/fixtures/u9_ssh.py`, `tests/fixtures/u6_ssh.py`, `tests/fixtures/u7_ssh.py`, `tests/fixtures/u12_entry.py`, `tests/fixtures/operator_terminal.rs`; change only demonstrated hotspots.
+
+**Approach / patterns:** produce bounded harness-owned records for compilation, fixture setup, individual cases and total wall time under the governed disposable root. Use stable Cargo machine-readable artifact discovery, not unstable libtest JSON or presentation parsing for executable selection. Preserve an explicit default/opt-in test inventory.
+
+Capture at least three comparable paired warm runs before/after, holding profile, test list, toolchain and host conditions constant. Separate cold build/recompilation/setup costs. Retain a compact sanitized evidence summary; invent no absolute duration target.
+
+Optimize measured repeated setup, fixed delays and polling using monotonic bounded readiness. Shared immutable setup is allowed only with isolated mutable state/cleanup. Host-permitted bounded lightweight concurrency must not overlap heavyweight suites or share SSH/NSS/PTY resources. Characterize timeout, interruption and cleanup before changing fragile fixtures.
+
+**Test scenarios:**
+1. **Happy:** timing records distinguish build/setup/case/total and select actual Cargo-produced artifacts.
+2. **Edge:** cached builds, empty profiles and unavailable optional prerequisites are recorded, not counted as speedups.
+3. **Failure:** failed/interrupted setup, readiness timeout and test failures remain nonzero with unchanged assertions and cleanup.
+4. **Integration:** identical before/after default and declared opt-in inventories retain all eight existing native U6 lifetime cases and authentication/replacement/no-replay checks.
+
+**Verification:** timing-harness tests pass; paired warm medians improve by more than the larger observed within-profile run range. Report medians/ranges and cold-build/setup separately. A noise-masked gain does not demonstrate R14. Bounded performance repetitions are deliberate experiments, not permission to repeat broad suites after every unit.
+
+### U18. Enforce directional policy at ingress and dispatch — R17
+
+**Goal / requirements:** connection restrictions affect actual handlers, not just graph filtering (R17; backlog §4; KTD9 and KTD7 immediate-neighbor trust).
+
+**Dependencies:** U15 and U14 negotiated metadata extension; independent of reverse forwarding in U19.
+
+**Files:** `src/config.rs`, `src/protocol.rs`, `src/server/mod.rs`, `src/server/peer.rs`, `src/server/relay.rs`, `src/server/shutdown.rs`, `src/server/activity_end.rs`, `src/server/forward.rs`, `src/server/claims.rs`, `src/server/contacts.rs`, `src/client/discovery.rs`, `src/client/routes.rs`; proposed `src/server/policy.rs`, `tests/connection_policy.rs`; extend `tests/peer_pairing.rs`, `tests/mesh_routes.rs`, `tests/node_shutdown.rs`, `tests/activity_cli.rs`, `tests/forward_chain.rs`; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** characterize existing control/mutation dispatch branches first. Add generation-fixed typed direction policies and server-owned ingress contexts. Bind private ingresses to verified registrations; enforce the operation matrix before local work/onward forwarding. Outgoing owners distinguish peer-admitted use from local use. Keep helper/local session admission inaccessible through peer ingress.
+
+Follow `server::Connection` protected admission, strict typed frames, verified-record-only next hops and U6 exact claim checks. Advertise bounded effective grants and denied/unsupported/unreachable gaps, never ingress/mux paths or process handles. Preserve legacy profiles but refuse unsupported requested restrictions without shared-endpoint downgrade. Exact-claim cleanup exceptions grant no new acquisition; document pending settings versus effective generation policy.
+
+**Test scenarios:**
+1. **Happy:** authorized network use defaults to allow; independent read/mutation/onward/session grants affect their own classes only.
+2. **Edge:** local use succeeds while peer-admitted onward use is denied; differing direction policies do not change each other.
+3. **Failure:** forged origin/permission fields, shortened paths, unknown capabilities and shared-endpoint shortcuts cannot bypass a restricted supported path. Assert actual dispatch refusal.
+   Include legacy C → A's shared endpoint → restricted A→B; lacking positive local proof must not grant A's local-use exemption.
+4. **Integration:** three-node version/details/activity/shutdown/forward requests cross allowed/denied edges. Exact status/release works after admission withdrawal; stale selectors cannot alter successors.
+5. **Trust boundary:** peer ingress cannot reach local helper/session admission; do not claim detection of a trusted neighbor reoriginating requests.
+
+**Verification:** focused policy/typed-handler targets pass before mesh integration. Refusals precede scans, mutations, SSH launch and onward dispatch. JSON/graphs distinguish policy denial, unsupported capability and unreachability without exposing authority.
+
+### U19. Add optional two-way control over one transport — R16, R17
+
+**Goal / requirements:** two verified control directions during one attended authentication (R16/R17; backlog §4; KTD9–KTD10), preserving R8.
+
+**Dependencies:** U15, U18; one-way add remains independently usable.
+
+**Files:** `src/main.rs`, `src/help.rs`, `src/client/add.rs`, `src/ssh/bootstrap.rs`, `src/ssh/bootstrap_target.py`, `src/ssh/attended.rs`, `src/ssh/forward.rs`, `src/server/peer.rs`, `src/server/contacts.rs`, `src/server/mod.rs`, `src/protocol.rs`; proposed `tests/two_way_control.rs`; extend `tests/node_add.rs`, `tests/peer_pairing.rs`, `tests/connection_policy.rs`, `tests/fixtures/u9_ssh.py`; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** use explicit `node add --two-way` (planning spelling), with independent policies carried through the original fixed bootstrap stream. Separate physical transport ownership from logical claims. Prepare private ingresses and exact local/reverse Unix rules, prove both identities/generations, then use the bounded provisional commit protocol.
+
+Follow U9 attended handoff/no-fallback, `Peers` serialization and U6 claim/reconciliation patterns. Publish neither direction before both proofs. Report pending/partial/ready/expired, never claim atomic visibility across lost acknowledgements. Reconcile read-only; cancel only attempt-owned rules once. Healthy independent reverse edges conflict. Nonowners never signal the transport owner.
+
+**Test scenarios:**
+1. **Happy:** one cold authentication yields both hello/discovery directions on the same physical owner; warm inspection authenticates zero times.
+2. **Edge:** asymmetric policies, release of either direction and multiple claims preserve other directions/sessions/forwards. Reverse control advertises no reverse session.
+3. **Failure:** reverse-forward denial, wrong identity/generation, interruption and lost commit/cancel acknowledgements produce bounded non-ready/partial states, not hidden one-way success. With owner alive but setup client exited, delayed status/commit/renewal cannot indefinitely retain provisional claims or resurrect expired attempts.
+4. **Integration:** concurrent same/opposite setup, healthy reverse-edge conflict, provisional expiry, owner death and transport loss avoid duplicate transports and unrelated cleanup. Verify nonowner release never kills origin processes.
+
+**Verification:** focused two-way/add/peer/policy targets and disposable native SSH pass. Record actual authentications, one physical owner, both generation proofs, observed publication and scoped cleanup. Unsupported versions/site policy remain unavailable with tested reasons.
+
+### U20. Qualify direct owned-master session reuse — R20, R17
+
+**Goal / requirements:** direct shell execution on the selected owned connection with zero new authentication (R20/R17; backlog §7; KTD4–KTD5, KTD9–KTD10, KTD13), preserving R6.
+
+**Dependencies:** U15, U18; U19 is not required—one-way owned add is enough.
+
+**Files:** `src/client/session.rs`, `src/client/add.rs`, `src/server/mod.rs`, `src/server/peer.rs`, `src/server/contacts.rs`, `src/ssh/bootstrap.rs`, `src/ssh/bootstrap_target.py`, `src/ssh/attended.rs`, `src/ssh/reuse.rs`, `src/ssh/terminal.rs`, `src/ssh/session_loader.py`, `src/protocol.rs`; proposed `tests/session_reuse.rs`, `tests/fixtures/u20_reuse.py`; extend `tests/sessions.rs`, `tests/node_add.rs`, `tests/connection_policy.rs`, `tests/fixtures/u5_x11.py`, shared `tests/fixtures/u7_ssh.py` only as needed; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** first qualify actual-channel binding/no-fallback with documented OpenSSH in an isolated native fixture. Replace the master between selection, channel creation, helper readiness and commit. Do not invent a descriptor/mux mechanism or promote advisory observations into execution authority.
+
+Add a narrow requester-local admission/claim path for exact owned direct records. Revalidate account/destination, direction/session policy, owner/connection instance, relevant generations and trusted helper receipt through commit. Use existing U7 digest-pinned helper, framed proof/pre-exec commit, literal arguments and terminal handling—not mesh exec RPC or another session implementation.
+
+U20 owns receipt production in one-way attended add/bootstrap/handoff, independently of U19. Bind the fixed-helper capability receipt to the selected immutable digest and live admission context. Existing artifact/API compatibility receipts do not by themselves grant session execution.
+
+First positive profile is explicit `--no-x11`; default graphical reuse refuses without requester-specific selected-channel proof. Keep explicit fresh sessions separate. Control/session claims retain their own lifetimes; closing a shell never exits the master. Do not reevaluate ambient SSH settings, adopt borrowed/cold records, choose another route or authenticate on refusal.
+
+**Test scenarios:**
+1. **Happy:** two direct no-X11 shells share one eligible master, authenticate zero times and independently report exit status.
+2. **Edge:** close either first; other shells, both control directions and unrelated forwards survive. Last control release defers cleanup while a shell remains without recreating the edge.
+3. **Failure:** death/replacement, wrong account/key/generation, revoked grants, absent helper receipt and unsupported layout refuse before commit. Include replacement by another master reaching the same account/ServerKey/generation: helper hello alone cannot distinguish it, so the actual-channel oracle must. Possible commit followed by loss is unknown, never replayed.
+4. **Display:** unknown/wrong requester proof refuses default X11; no silent no-X11, trusted-X11 widening or fresh login.
+5. **Integration:** native replacement/no-fallback tests count authentications and bind the actual executing channel. EOF/signals/resize/loss restore PTY state; remote named entries cannot donate masters. Pre-commit cancellation starts no program and releases only its claim.
+
+**Verification:** focused reuse/session/policy tests pass, plus positive native actual-channel evidence—not argv/mux-check assertions alone. If binding cannot be qualified, withhold executable reuse and record R20 unmet; refusal coverage does not complete the positive goal.
+
+### U21. Add `shell NODE` convenience — R19, R20, R15
+
+**Goal / requirements:** simple managed-node shells without handwritten target config (R19/R20/R15; backlog §6–§7; KTD5, KTD10, KTD12–KTD13).
+
+**Dependencies:** U16, U20.
+
+**Files:** `src/main.rs`, `src/help.rs`, `src/client/session.rs`, `src/client/entry.rs`, `src/client/node.rs`, `src/server/peer.rs`; proposed `tests/shell_cli.rs`; extend `tests/help.rs`, `tests/named_entry.rs`, `tests/sessions.rs`, `tests/session_reuse.rs`, `tests/fixtures/u20_reuse.py`; `README.md`, `AGENTS.md`.
+
+**Approach / patterns:** resolve NODE by shared alias/exact-key and entry selection, then independently require a requester-local eligible direct record for that exact target/generation. Obtain account/destination/helper trust from verified managed setup, not graph labels or manual `session_targets`. Delegate admission/channel/commit/PTY/claim handling to U20/U7.
+
+A remote entry may identify a node but cannot lend its master. Plain `shell NODE` preserves requested X11 and explains missing reuse proof; document initial successful `shell NODE --no-x11`. Reconnection/authentication remains a separate explicit operation. Reverse-only/relayed control does not become shell execution.
+
+**Test scenarios:**
+1. **Happy:** managed add → fresh terminal → alias/exact-key no-X11 shell needs no handwritten session config and zero new authentications.
+2. **Edge:** explicit local, saved entry and fresh-terminal selection agree; remote graph visibility alone cannot authorize local execution.
+3. **Failure:** ambiguity, offline/unsupported target, denied grant, reverse-only/relayed reachability or absent local master gives actionable refusal without login/alternate execution.
+4. **Integration:** two shells, resize/exit/terminal restoration, lost commit reply and one-shell closure preserve U20 semantics and unrelated traffic. Default X11 never silently downgrades.
+5. **Compatibility:** legacy tmux/configured fresh-session APIs retain behavior; selector conflicts fail before admission.
+
+**Verification:** shell/help/entry/reuse tests pass and disposable managed walkthrough records exact identity/generation, zero new authentications and a surviving master/forward after exit.
+
+---
+
 ## Verification Contract
 
 - **Per increment:** run the focused child test target through the provisioned `container-tools host exec --` toolchain. Use injected time, process tables, socket roots, fake tmux/SSH and sanitized transcripts. Fixture resources are owned by the test; no operator processes, control sockets, credentials or live tmux sessions. One resource-intensive suite at a time.
@@ -250,11 +598,23 @@ For example, a private `client.jsonc` can contain:
 - **Release:** honor `AGENTS.md` and `.cargo/config.toml`: locked Cargo tests and release build with isolated child target directory; inspect the installed release binary with `file` and `ldd` for static CRT. Exercise legacy save/restore against fixtures and staged prefix install. Cross-compilation alone does not qualify another OS/architecture.
 - **Lifecycle acceptance:** record authentication count, transfer count, verified peer hello and target generation for cold and warm `node add`. For `node shutdown`, record acknowledgement, independently observed fixture exit and graph convergence as three separate results. Opt-in Delta-AI qualification uses one explicitly selected site-permitted node; automated tests do not require that site or operator credentials.
 - **SSH configuration acceptance:** compare the installed CLI to ordinary OpenSSH in the same disposable home with an empty agent and password authentication disabled. Check the actual selected account, host-key decision and login count, not just generated argv. Run discovery with a fixture marker for config evaluation and require it to remain untouched. Qualify both architectures against the same configuration contract.
+- **Next-round sequencing:** capture U17 baseline first, then U15 → U16 → U14. U18 precedes independent U19/U20; U21 follows U16/U20. Dependencies are not permission for concurrent heavyweight verification.
+- **Focused next-round verification:** use the governed child toolchain/target directory for proposed `managed_slot`, `node_version`, `suite_timing`, `connection_policy`, `two_way_control`, `session_reuse`, `shell_cli` targets and named affected tests. Native SSH/PTY/X11 remains opt-in using disposable NSS homes/keys/endpoints. Do not use operator state.
+- **Policy and two-way acceptance:** exercise real three-node ingress/dispatch across operation classes, default allow and directional opt-out. Record denied/unsupported/unreachable separately. Prove one authentication/physical owner, both generation proofs and scoped release; lost acknowledgements expose bounded partial/unknown states.
+- **Reuse acceptance:** prove zero new authentications and selected executing-channel binding through helper commit, including master replacement/loss, wrong account/grants/generation, concurrent shells and unrelated forwards. Default X11 refusal is not graphical qualification.
+- **Performance acceptance:** at least three comparable paired warm runs with unchanged test inventories; report median/range plus separate cold-build/setup costs. Gain must exceed the larger observed within-profile run range. Skipped/weakened cases are not improvement.
+- **Evidence boundaries:** report deterministic tests, native x86 runtime, cross-builds, native ARM, Python 3.6 and site/MFA/cgroup/network-home checks separately. Earlier-release evidence cannot qualify new behavior by inference. Run focused/subsystem verification before one broad closeout, except the bounded performance experiment.
 - **Stop conditions:** cross-user control, wrong-process signalling, reporting an unverified path as active, destructive cleanup of borrowed resources, or two serving generations block the affected release. A missing platform prerequisite is an unsupported capability, not a passing check.
 
 ---
 
 ## Definition of Done
+
+**Next-round completion means U14–U21, not reimplementation of U1–U13.** Version/selection/location pass direct, relayed and fresh-terminal cases without implicit login/activation. Timing demonstrates a gain beyond noise with unchanged coverage. Directional policy is enforced at real dispatch. At least one documented native profile demonstrates two-way control with one authentication and direct no-X11 shells with zero new authentications.
+
+Tested unsupported outcomes let unaffected increments ship but do not satisfy positive two-way/reuse goals. Failed actual-channel qualification leaves U20/U21 and next-round completion unmet for that profile. Default requested X11 is unchanged; initial graphical reuse may be visibly refused and is not claimed qualified.
+
+README/child instructions cover selection, canonical slots, immediate-neighbor trust, policy/mixed versions, partial publication, ownership/claim lifetimes and qualification limits. Verify and commit coherent child changes before the separate parent gitlink update. All original full-release commitments below remain.
 
 For the workstation usability milestone, a new shell on either supported Linux architecture runs the same Commander launcher from the same release package. After one explicit entry setup, the operator can inspect the mesh and stop a named downstream server by name alone. Qualify U11 and U12 together using the client-only Mahler topology; retain U10's separate three-server relay test. The earlier manual tunnel and independent PID observation are qualification evidence, not required operator steps.
 
